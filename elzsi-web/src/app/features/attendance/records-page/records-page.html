@@ -1,0 +1,128 @@
+<div class="page-head">
+  <div>
+    <h1>Attendance</h1>
+    @if (loaded()) {
+      <p class="muted sub">{{ total() }} {{ total() === 1 ? 'record' : 'records' }}{{ hasFilters() ? ' found' : '' }}</p>
+    }
+  </div>
+</div>
+
+<app-attendance-tabs />
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Worker name or code"
+             [value]="searchText()" (input)="onSearch($event)" />
+    </div>
+
+    <div class="field">
+      <label for="project">Project</label>
+      <select id="project" (change)="onProject($event)">
+        <option value="" [selected]="!query().projectId">All projects</option>
+        @for (p of projects(); track p.id) {
+          <option [value]="p.id" [selected]="query().projectId === p.id">{{ p.projectCode }} · {{ p.projectName }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" (change)="onStatus($event)">
+        <option value="" [selected]="!query().status">All statuses</option>
+        @for (s of statuses; track s) {
+          <option [value]="s" [selected]="query().status === s">{{ statusLabel(s) }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="from">From</label>
+      <input id="from" type="date" [value]="query().from" (change)="onFrom($event)" />
+    </div>
+
+    <div class="field">
+      <label for="to">To</label>
+      <input id="to" type="date" [value]="query().to" (change)="onTo($event)" />
+    </div>
+
+    <div class="field only-mobile">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="onSortSelect($event)">
+        @for (o of sortOptions; track o.value) {
+          <option [value]="o.value" [selected]="sortValue() === o.value">{{ o.text }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="size">Per page</label>
+      <select id="size" (change)="onPageSize($event)">
+        @for (n of pageSizes; track n) {
+          <option [value]="n" [selected]="query().pageSize === n">{{ n }}</option>
+        }
+      </select>
+    </div>
+
+    @if (hasFilters()) {
+      <button type="button" class="link-btn clear" (click)="clearFilters()">Clear filters</button>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      {{ error() }} <button type="button" class="link-btn" (click)="retry()">Try again</button>
+    </div>
+  } @else if (!loaded()) {
+    <p class="state" role="status">Loading attendance…</p>
+  } @else if (items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No records match your search or filters.</p>
+        <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+      } @else {
+        <p>No attendance has been marked yet.</p>
+        <a class="btn primary" [routerLink]="[base(), 'attendance']">Open the day sheet</a>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="loading()">
+      <table class="data stack">
+        <thead>
+          <tr>
+            <th [attr.aria-sort]="ariaSort('date')"><button type="button" (click)="sort('date')">Date {{ arrow('date') }}</button></th>
+            <th [attr.aria-sort]="ariaSort('worker')"><button type="button" (click)="sort('worker')">Worker {{ arrow('worker') }}</button></th>
+            <th [attr.aria-sort]="ariaSort('project')"><button type="button" (click)="sort('project')">Project {{ arrow('project') }}</button></th>
+            <th [attr.aria-sort]="ariaSort('status')"><button type="button" (click)="sort('status')">Status {{ arrow('status') }}</button></th>
+            <th class="num" [attr.aria-sort]="ariaSort('hours')"><button type="button" (click)="sort('hours')">Hours {{ arrow('hours') }}</button></th>
+            <th class="num">Overtime</th>
+            <th>Marked by</th>
+            <th class="num">Corrections</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of items(); track a.id) {
+            <tr>
+              <td data-label="Date"><a [routerLink]="[base(), 'attendance', 'records', a.id]">{{ a.attendanceDate | date: 'dd MMM yyyy' }}</a></td>
+              <td data-label="Worker">
+                {{ a.workerName }}
+                <small class="muted block">{{ a.workerCode }} · {{ a.tradeName }}</small>
+              </td>
+              <td data-label="Project">{{ a.projectCode }}</td>
+              <td data-label="Status"><app-attendance-badge [status]="a.status" /></td>
+              <td data-label="Hours" class="num">{{ a.hoursWorked ?? '–' }}</td>
+              <td data-label="Overtime" class="num">{{ a.overtimeHours > 0 ? a.overtimeHours : '–' }}</td>
+              <td data-label="Marked by">{{ a.markedByName || '–' }}</td>
+              <td data-label="Corrections" class="num">
+                @if (a.correctionCount > 0) { <span class="pill">{{ a.correctionCount }}</span> } @else { <span class="muted">–</span> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pager [page]="query().page" [pageSize]="query().pageSize" [total]="total()" (pageChange)="goPage($event)" />
+  }
+</section>

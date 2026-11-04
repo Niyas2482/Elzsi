@@ -1,0 +1,76 @@
+<div class="page-head">
+  <div>
+    <h1>Purchasing</h1>
+    @if (list.loaded()) { <p class="muted sub">{{ list.total() }} {{ list.total() === 1 ? 'supplier' : 'suppliers' }}{{ hasFilters() ? ' found' : '' }}</p> }
+  </div>
+  @if (canManage()) { <a class="btn primary" [routerLink]="[base(), 'purchasing', 'suppliers', 'new']">+ New supplier</a> }
+</div>
+
+<app-purchasing-tabs />
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Name, contact, phone or GST" [value]="list.searchText()" (input)="list.onSearch($event)" />
+    </div>
+    <div class="field">
+      <label for="active">Show</label>
+      <select id="active" (change)="list.setFilter('active', $event)">
+        <option value="true" [selected]="list.query().active">Active suppliers</option>
+        <option value="false" [selected]="!list.query().active">Switched off</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="list.setFilter('sort', $event)">
+        @for (o of sortOptions; track o.value) { <option [value]="o.value" [selected]="list.query().sort === o.value">{{ o.text }}</option> }
+      </select>
+    </div>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="list.clear(['search', 'active'])">Clear filters</button> }
+  </div>
+
+  @if (list.error()) {
+    <div class="alert" role="alert">{{ list.error() }} <button type="button" class="link-btn" (click)="list.retry()">Try again</button></div>
+  } @else if (!list.loaded()) {
+    <p class="state" role="status">Loading suppliers…</p>
+  } @else if (list.items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No suppliers match your search or filters.</p>
+        <button type="button" class="btn" (click)="list.clear(['search', 'active'])">Clear filters</button>
+      } @else if (canManage()) {
+        <p>No suppliers yet.</p>
+        <a class="btn primary" [routerLink]="[base(), 'purchasing', 'suppliers', 'new']">Add the first supplier</a>
+      } @else { <p>No suppliers have been added yet.</p> }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="list.loading()">
+      <table class="data stack">
+        <thead><tr><th>Supplier</th><th>Contact</th><th>Phone</th><th>GST</th><th class="num">Terms</th><th class="num">Quotations</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          @for (s of list.items(); track s.id) {
+            <tr>
+              <td data-label="Supplier">{{ s.name }}</td>
+              <td data-label="Contact">{{ s.contactPerson || '–' }}</td>
+              <td data-label="Phone">{{ s.phone || '–' }}</td>
+              <td data-label="GST">{{ s.gstNumber || '–' }}</td>
+              <td data-label="Terms" class="num">{{ s.paymentTermsDays }} days</td>
+              <td data-label="Quotations" class="num">{{ s.quotationCount }}</td>
+              <td data-label="Status"><span class="pill" [class.off]="!s.isActive">{{ s.isActive ? '✔ Active' : '✖ Off' }}</span></td>
+              <td data-label="Actions">
+                @if (canManage()) {
+                  <a class="link-btn" [routerLink]="[base(), 'purchasing', 'suppliers', s.id, 'edit']">Edit</a>
+                  <button type="button" class="link-btn gap" [disabled]="busy()" (click)="toggle(s)">{{ s.isActive ? 'Switch off' : 'Switch on' }}</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="list.query().page" [pageSize]="20" [total]="list.total()" (pageChange)="list.goPage($event)" />
+  }
+</section>
+
+<app-confirm-dialog />

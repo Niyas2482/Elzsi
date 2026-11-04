@@ -1,0 +1,145 @@
+@if (loading()) {
+  <p role="status">Loading worker…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'workers']" [queryParams]="listState.params">Back to workers</a>
+} @else if (worker(); as w) {
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a [routerLink]="[base(), 'workers']" [queryParams]="listState.params">Workers</a> / <span>{{ w.workerCode }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ w.fullName }}</h1>
+      <p class="muted sub">{{ w.workerCode }} · {{ w.tradeName }}</p>
+    </div>
+    <div class="head-actions">
+      <app-worker-status-badge [status]="w.status" />
+      @if (canEdit()) {
+        <a class="btn" [routerLink]="[base(), 'workers', w.id, 'edit']">Edit</a>
+      }
+    </div>
+  </div>
+
+  @if (canWrite() && !isLeft()) {
+    <section class="card status-card" aria-label="Change status">
+      <strong>Change status</strong>
+      <span class="buttons">
+        @for (a of statusActions(); track a.status) {
+          <button type="button" class="btn" [disabled]="busy()" (click)="changeStatus(a)">{{ a.label }}</button>
+        }
+        <button type="button" class="btn" [disabled]="busy()" (click)="openLeaving()">Mark as left</button>
+      </span>
+
+      @if (leavingOpen()) {
+        <div class="leaving">
+          <div class="field">
+            <label for="leavingDate">Leaving date</label>
+            <input id="leavingDate" type="date" [value]="leavingDate()" [min]="w.joiningDate" (input)="onLeavingDate($event)" />
+          </div>
+          <button type="button" class="btn danger" [disabled]="busy()" (click)="confirmLeft()">Confirm</button>
+          <button type="button" class="btn" (click)="leavingOpen.set(false)">Cancel</button>
+        </div>
+      }
+    </section>
+  }
+
+  <div class="tabs" role="tablist" aria-label="Worker sections">
+    <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview"
+            [attr.aria-selected]="tab() === 'overview'" [class.active]="tab() === 'overview'"
+            (click)="tab.set('overview')">Overview</button>
+    <button type="button" role="tab" id="tab-assignments" aria-controls="panel-assignments"
+            [attr.aria-selected]="tab() === 'assignments'" [class.active]="tab() === 'assignments'"
+            (click)="tab.set('assignments')">Projects ({{ assignments().length }})</button>
+  </div>
+
+  @if (tab() === 'overview') {
+    <section class="card" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+      <dl class="facts">
+        <div><dt>Trade</dt><dd>{{ w.tradeName }}</dd></div>
+        <div><dt>Phone</dt><dd>{{ w.phone || '–' }}</dd></div>
+        <div>
+          <dt>Wage ({{ wageLabel() }})</dt>
+          <dd>{{ w.wageRate | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }} {{ wageUnit() }}</dd>
+        </div>
+        <div><dt>Joining date</dt><dd>{{ w.joiningDate | date: 'dd MMM yyyy' }}</dd></div>
+        @if (w.leavingDate) {
+          <div><dt>Leaving date</dt><dd>{{ w.leavingDate | date: 'dd MMM yyyy' }}</dd></div>
+        }
+        <div class="wide">
+          <dt>Current projects</dt>
+          <dd>
+            @for (p of w.currentProjects; track p.projectId) {
+              <a class="chip" [routerLink]="[base(), 'projects', p.projectId]">{{ p.projectCode }} · {{ p.projectName }}</a>
+            } @empty {
+              <span class="muted">Not assigned to any project.</span>
+            }
+          </dd>
+        </div>
+      </dl>
+    </section>
+  } @else {
+    <section class="card" role="tabpanel" id="panel-assignments" aria-labelledby="tab-assignments">
+      @if (assignments().length === 0) {
+        <p class="muted">No project assignments yet.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="data stack">
+            <thead>
+              <tr>
+                <th>Project</th><th>From</th><th>To</th><th>Status</th>
+                @if (canWrite()) { <th><span class="sr-only">Actions</span></th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of assignments(); track a.id) {
+                <tr>
+                  <td data-label="Project">
+                    <a [routerLink]="[base(), 'projects', a.projectId]">{{ a.projectCode }}</a> · {{ a.projectName }}
+                  </td>
+                  <td data-label="From">{{ a.fromDate | date: 'dd MMM yyyy' }}</td>
+                  <td data-label="To">{{ a.toDate ? (a.toDate | date: 'dd MMM yyyy') : 'Ongoing' }}</td>
+                  <td data-label="Status">
+                    <span class="pill" [class.off]="!a.isCurrent">{{ a.isCurrent ? '✔ Current' : '✖ Ended' }}</span>
+                  </td>
+                  @if (canWrite()) {
+                    <td data-label="Actions">
+                      @if (a.isCurrent) {
+                        <button type="button" class="link-btn" [disabled]="busy()" (click)="endAssignment(a)">End</button>
+                      } @else {
+                        <span class="muted">–</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (canEdit()) {
+        <div class="add">
+          <div class="field">
+            <label for="addProject">Add to a project</label>
+            <select id="addProject" #proj>
+              <option value="0">Select a project</option>
+              @for (p of availableProjects(); track p.id) { <option [value]="p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label for="addFrom">From</label>
+            <input id="addFrom" type="date" #from [value]="today" [min]="w.joiningDate" />
+          </div>
+          <div class="field">
+            <label for="addTo">To (optional)</label>
+            <input id="addTo" type="date" #to />
+          </div>
+          <button type="button" class="btn primary" [disabled]="busy()" (click)="addAssignment(proj, from, to)">Add</button>
+        </div>
+      }
+    </section>
+  }
+}
+
+<app-confirm-dialog />

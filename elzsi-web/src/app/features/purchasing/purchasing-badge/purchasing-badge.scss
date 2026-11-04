@@ -1,0 +1,7 @@
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; background: #eceff4; color: #3d4a5c; }
+[data-kind='request'][data-value='Submitted'], [data-kind='order'][data-value='PartiallyReceived'] { background: #fff3d6; color: #7a4b00; }
+[data-kind='request'][data-value='Approved'], [data-kind='order'][data-value='Received'], [data-kind='quotation'][data-value='Selected'], [data-kind='receipt'][data-value='Posted'] { background: #e3f4ea; color: #14532d; }
+[data-kind='request'][data-value='Rejected'], [data-kind='request'][data-value='Cancelled'], [data-kind='order'][data-value='Cancelled'], [data-kind='receipt'][data-value='Cancelled'] { background: #fde7e7; color: #8c1d1d; }
+[data-kind='request'][data-value='Ordered'], [data-kind='order'][data-value='Approved'] { background: #e8eef7; color: #1d3557; }
+[data-kind='order'][data-value='Closed'] { background: #e7e6f7; color: #2d2a6e; }
+[data-kind='priority'][data-value='Urgent'] { background: #ffe9dc; color: #8a3a10; }

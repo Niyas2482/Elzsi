@@ -1,0 +1,99 @@
+@if (loading()) {
+  <p role="status">Loading report…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'site-reports']">Back to reports</a>
+} @else if (report(); as r) {
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a [routerLink]="[base(), 'site-reports']">Site reports</a> / <span>{{ r.projectCode }} · {{ r.reportDate | date: 'dd MMM yyyy' }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>Report for {{ r.reportDate | date: 'EEEE, dd MMM yyyy' }}</h1>
+      <p class="muted sub">
+        <a [routerLink]="[base(), 'projects', r.projectId]">{{ r.projectCode }} · {{ r.projectName }}</a>
+        · by {{ r.createdByName || '–' }}
+      </p>
+    </div>
+    <div class="head-actions">
+      <app-site-report-badge [status]="r.status" />
+      @if (r.canEdit) { <a class="btn" [routerLink]="[base(), 'site-reports', r.id, 'edit']">Edit</a> }
+      @if (r.canSubmit) { <button type="button" class="btn primary" [disabled]="busy()" (click)="submit()">Submit</button> }
+      @if (r.canDiscard) { <button type="button" class="btn danger" [disabled]="busy()" (click)="discard()">Discard draft</button> }
+    </div>
+  </div>
+
+  @if (r.status === 'Returned' && r.reviewNote) {
+    <div class="note" role="status">
+      <strong>Returned by {{ r.reviewedByName || 'the reviewer' }}:</strong> {{ r.reviewNote }}
+      @if (r.isMine) { Fix it and submit again. }
+    </div>
+  }
+  @if (r.status === 'Reviewed') {
+    <div class="note ok" role="status">
+      ✔ Reviewed by {{ r.reviewedByName || 'the reviewer' }} on {{ r.reviewedAt | date: 'dd MMM yyyy' }}.
+      @if (r.reviewNote) { {{ r.reviewNote }} }
+    </div>
+  }
+
+  <section class="card">
+    <dl class="facts">
+      <div><dt>Weather</dt><dd>{{ r.weatherCondition || 'Not recorded' }}</dd></div>
+      <div><dt>Workforce on site</dt><dd>{{ r.workforceCount }}</dd></div>
+      @if (r.submittedAt) { <div><dt>Submitted</dt><dd>{{ r.submittedAt | date: 'dd MMM yyyy, hh:mm a' }}</dd></div> }
+      <div class="wide"><dt>Work completed</dt><dd class="pre">{{ r.workCompleted }}</dd></div>
+      <div class="wide"><dt>Delays</dt><dd class="pre">{{ r.delays || 'None reported.' }}</dd></div>
+      <div class="wide"><dt>Safety issues</dt><dd class="pre">{{ r.safetyIssues || 'None reported.' }}</dd></div>
+      <div class="wide"><dt>Plan for tomorrow</dt><dd class="pre">{{ r.nextDayPlan || '–' }}</dd></div>
+    </dl>
+
+    @if (r.canReview) {
+      <div class="actions-row">
+        <strong>Review this report</strong>
+        <button type="button" class="btn primary" [disabled]="busy()" (click)="startReview('review')">Mark as reviewed</button>
+        <button type="button" class="btn" [disabled]="busy()" (click)="startReview('return')">Return for changes</button>
+      </div>
+
+      @if (reviewing(); as kind) {
+        <div class="decision" role="group" aria-label="Review">
+          <div class="field">
+            <label for="note">{{ kind === 'review' ? 'Note (optional)' : 'What needs to be fixed? (required)' }}</label>
+            <textarea id="note" rows="3" maxlength="500" [value]="note()" (input)="onNote($event)"></textarea>
+          </div>
+          <div class="inline-form">
+            <button type="button" class="btn" [class.primary]="kind === 'review'" [disabled]="busy()" (click)="confirmReview()">
+              {{ kind === 'review' ? 'Confirm review' : 'Confirm return' }}
+            </button>
+            <button type="button" class="btn" (click)="reviewing.set(null)">Cancel</button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+
+  <section class="card section">
+    <h2 class="card-title">History</h2>
+    @if (events().length === 0) {
+      <p class="muted">Nothing has happened yet. The history starts when the report is submitted.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>When</th><th>What happened</th><th>By</th><th>Note</th></tr></thead>
+          <tbody>
+            @for (e of events(); track e.id) {
+              <tr>
+                <td data-label="When">{{ e.actionAt | date: 'dd MMM yyyy, hh:mm a' }}</td>
+                <td data-label="What happened">{{ actionLabel(e.action) }}</td>
+                <td data-label="By">{{ e.actorName || '–' }}</td>
+                <td data-label="Note" class="wrap">{{ e.note || '–' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<app-confirm-dialog />

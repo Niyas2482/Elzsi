@@ -1,0 +1,63 @@
+<a class="back" [routerLink]="[base(), 'inventory']">← Back to stock</a>
+<div class="page-head"><h1>Stock count</h1></div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <p class="hint intro">Count what is physically on the shelf. If it differs from the system, the difference is posted as a stock-count entry with your reason. If it matches, nothing is posted.</p>
+    @if (banner()) { <div class="alert" role="alert">{{ banner() }}</div> }
+
+    <div class="grid2">
+      <div class="field">
+        <label for="materialId">Material</label>
+        <select id="materialId" formControlName="materialId" [attr.aria-invalid]="shown('materialId') && problems()['materialId'] ? true : null">
+          <option [ngValue]="0">Select material</option>
+          @for (m of materials(); track m.id) { <option [ngValue]="m.id">{{ m.name }} ({{ m.materialCode }}) · {{ m.unitCode }}</option> }
+        </select>
+        @if (shown('materialId') && problems()['materialId']; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="locationId">Store</label>
+        <select id="locationId" formControlName="locationId" [attr.aria-invalid]="shown('locationId') && problems()['locationId'] ? true : null">
+          <option [ngValue]="0">Select store</option>
+          @for (l of locations(); track l.id) { <option [ngValue]="l.id">{{ l.name }}{{ l.projectCode ? ' · ' + l.projectCode : '' }}</option> }
+        </select>
+        @if (shown('locationId') && problems()['locationId']; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="countedQuantity">Quantity you counted{{ material() ? ' (' + material()!.unitCode + ')' : '' }}</label>
+        <input id="countedQuantity" type="number" min="0" step="any" inputmode="decimal" formControlName="countedQuantity"
+               [attr.aria-invalid]="shown('countedQuantity') && problems()['countedQuantity'] ? true : null" />
+        @if (shown('countedQuantity') && problems()['countedQuantity']; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label>The system says</label>
+        <p class="fixed">
+          @if (system() !== null) { {{ system() | number: '1.0-3' }} {{ material()?.unitCode }} } @else { <span class="muted">Choose a material and a store</span> }
+        </p>
+        @if (difference() !== null) {
+          <small [class.late]="difference() !== 0" class="hint">
+            @if (difference() === 0) { ✔ The count matches. Nothing will be posted. }
+            @else { {{ difference()! > 0 ? 'Surplus' : 'Shortage' }} of {{ (difference()! < 0 ? -difference()! : difference()!) | number: '1.0-3' }} will be posted. }
+          </small>
+        }
+      </div>
+
+      <div class="field span2">
+        <label for="reason">Reason (optional)</label>
+        <input id="reason" formControlName="reason" maxlength="500" autocomplete="off" placeholder="For example: monthly count" />
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Post the count' }}</button>
+      <a class="btn" [routerLink]="[base(), 'inventory']">Cancel</a>
+    </div>
+  </form>
+}

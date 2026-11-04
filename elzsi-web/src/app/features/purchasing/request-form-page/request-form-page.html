@@ -1,0 +1,84 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to request' : 'Back to requests' }}</a>
+<div class="page-head">
+  <h1>{{ isEdit() ? 'Edit purchase request' : 'New purchase request' }}</h1>
+  @if (request(); as r) { <span class="muted">{{ r.prNumber }}</span> }
+</div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" (submit)="$event.preventDefault()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+      </div>
+    }
+
+    <div class="grid2">
+      <div class="field">
+        <label for="project">Project</label>
+        <select id="project" [disabled]="isEdit()" (change)="onProject($event)" [attr.aria-invalid]="submitted() && problems().project ? true : null">
+          <option value="0" [selected]="!projectId()">Select project</option>
+          @for (p of projects(); track p.id) { <option [value]="p.id" [selected]="projectId() === p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+          @if (isEdit() && request()) { @if (!projects().some(p => p.id === request()!.projectId)) { <option [value]="request()!.projectId" selected>{{ request()!.projectCode }} · {{ request()!.projectName }}</option> } }
+        </select>
+        @if (submitted() && problems().project; as m) { <small class="err">{{ m }}</small> }
+        @else if (isEdit()) { <small class="hint">The project cannot be changed.</small> }
+      </div>
+
+      <div class="field">
+        <label for="date">Required by</label>
+        <input id="date" type="date" [min]="today" [value]="requiredBy()" (change)="onDate($event)" [attr.aria-invalid]="submitted() && problems().date ? true : null" />
+        @if (submitted() && problems().date; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="priority">Priority</label>
+        <select id="priority" (change)="onPriority($event)">
+          <option value="Normal" [selected]="priority() === 'Normal'">Normal</option>
+          <option value="Urgent" [selected]="priority() === 'Urgent'">Urgent</option>
+        </select>
+      </div>
+
+      <div class="field span2">
+        <label for="notes">Notes (optional)</label>
+        <textarea id="notes" rows="2" maxlength="1000" [value]="notes()" (input)="onNotes($event)"></textarea>
+      </div>
+    </div>
+
+    <h2 class="card-title section">Materials needed</h2>
+    <table class="editor">
+      <thead><tr><th>Material</th><th>Quantity</th><th>Note (optional)</th><th></th></tr></thead>
+      <tbody>
+        @for (r of rows(); track $index; let i = $index) {
+          <tr>
+            <td data-label="Material">
+              <select (change)="onMaterial(i, $event)" [attr.aria-label]="'Material ' + (i + 1)">
+                <option value="0" [selected]="!r.materialId">Select material</option>
+                @for (m of materials(); track m.id) { <option [value]="m.id" [selected]="r.materialId === m.id">{{ m.name }} ({{ m.unitCode }})</option> }
+              </select>
+              @if (submitted() && problems().rows[i]?.['material']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="Quantity">
+              <input type="number" min="0" step="any" inputmode="decimal" [value]="r.quantity ?? ''" (input)="onQuantity(i, $event)" [attr.aria-label]="'Quantity ' + (i + 1)" />
+              @if (mat(r.materialId); as m) { <span class="hint">{{ m.unitCode }}{{ m.unitDecimals === 0 ? ', whole numbers' : '' }}</span> }
+              @if (submitted() && problems().rows[i]?.['quantity']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="Note"><input type="text" maxlength="300" [value]="r.note" (input)="onNote(i, $event)" [attr.aria-label]="'Note ' + (i + 1)" /></td>
+            <td><button type="button" class="link-btn" (click)="removeRow(i)">Remove</button></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <button type="button" class="btn" (click)="addRow()">+ Add material</button>
+
+    <div class="actions-row">
+      <button type="button" class="btn" [disabled]="saving()" (click)="save(false)">{{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Save as draft' }}</button>
+      <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">Save and submit</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

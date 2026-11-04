@@ -1,0 +1,95 @@
+@if (loading()) {
+  <p role="status">Loading expense…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'finance', 'expenses']">Back to expenses</a>
+} @else if (expense(); as e) {
+  <nav class="crumbs" aria-label="Breadcrumb"><a [routerLink]="[base(), 'finance', 'expenses']">Expenses</a> / <span>{{ e.expenseNumber }}</span></nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ e.expenseNumber }}</h1>
+      <p class="muted sub"><a [routerLink]="[base(), 'projects', e.projectId]">{{ e.projectCode }} · {{ e.projectName }}</a> · {{ e.categoryName }} · by {{ e.createdByName || '–' }}</p>
+    </div>
+    <div class="head-actions">
+      @if (e.budgetOverridden) { <span class="flag">⚠ Approved over budget</span> }
+      <app-finance-badge [status]="e.status" />
+      @if (e.canEdit) { <a class="btn" [routerLink]="[base(), 'finance', 'expenses', e.id, 'edit']">Edit</a> }
+      @if (e.canSubmit) { <button type="button" class="btn primary" [disabled]="busy()" (click)="submit()">Submit</button> }
+      @if (e.canReopen) { <button type="button" class="btn primary" [disabled]="busy()" (click)="reopen()">Reopen and fix</button> }
+      @if (e.canDiscard) { <button type="button" class="btn danger" [disabled]="busy()" (click)="discard()">Discard draft</button> }
+      @if (e.canDecide) {
+        <button type="button" class="btn primary" [disabled]="busy() || !!approveBlocked()" (click)="startPanel('approve')">Approve</button>
+        <button type="button" class="btn" [disabled]="busy()" (click)="startPanel('reject')">Reject</button>
+      }
+      @if (e.canCancel) { <button type="button" class="btn danger" [disabled]="busy()" (click)="startPanel('cancel')">Cancel expense</button> }
+    </div>
+  </div>
+
+  @if (e.status === 'Rejected' && e.decisionNote) {
+    <div class="note" role="status"><strong>Rejected by {{ e.decidedByName || 'the approver' }}:</strong> {{ e.decisionNote }}@if (e.canReopen) { Reopen it, fix it and submit again. }</div>
+  }
+  @if (e.status === 'Cancelled' && e.decisionNote) {
+    <div class="note" role="status"><strong>Cancelled by {{ e.decidedByName || '–' }}:</strong> {{ e.decisionNote }}</div>
+  }
+  @if (e.status === 'Approved') {
+    <div class="note ok" role="status">✔ Approved by {{ e.decidedByName || 'the approver' }} on {{ e.decidedAt | date: 'dd MMM yyyy' }}.@if (e.decisionNote) { {{ e.decisionNote }} }</div>
+  }
+  @if (e.status === 'Submitted' && !e.canDecide && e.cannotDecideReason) {
+    <div class="note" role="status">You cannot decide on this expense: {{ e.cannotDecideReason }}</div>
+  }
+  @if (approveBlocked(); as b) { <div class="alert" role="alert">⚠ {{ b }}</div> }
+
+  @if (panel(); as p) {
+    <div class="decision" role="group" aria-label="Decision">
+      <strong>{{ p === 'approve' ? 'Approve this expense' : p === 'reject' ? 'Reject this expense' : 'Cancel this expense' }}</strong>
+
+      @if (p === 'approve' && e.wouldExceedBudget) {
+        <div class="budgetbox over">
+          This would take <strong>{{ e.categoryName }}</strong> over budget{{ e.hasBudget ? '' : ' (there is no budget for it)' }}.
+          You are an admin, so you can approve it with an override. The expense will be flagged.
+        </div>
+        <label class="check"><input type="checkbox" [checked]="override()" (change)="onOverride($event)" /> Approve over budget (override)</label>
+      }
+
+      <div class="field">
+        <label for="note">{{ p === 'approve' ? (e.wouldExceedBudget ? 'Reason for the override (required, at least 5 characters)' : 'Note (optional)') : p === 'reject' ? 'Why is it rejected? (required)' : 'Reason (required, at least 5 characters)' }}</label>
+        <textarea id="note" rows="2" maxlength="500" [value]="note()" (input)="onNote($event)"></textarea>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn" [class.primary]="p === 'approve'" [class.danger]="p !== 'approve'" [disabled]="busy()" (click)="confirmPanel()">
+          {{ p === 'approve' ? 'Confirm approval' : p === 'reject' ? 'Confirm rejection' : 'Confirm cancellation' }}
+        </button>
+        <button type="button" class="btn" (click)="panel.set(null)">Back</button>
+      </div>
+    </div>
+  }
+
+  <section class="stats section" aria-label="Amount and budget">
+    <div class="stat"><strong>{{ e.amount | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong><span>This expense</span></div>
+    @if (e.hasBudget) {
+      <div class="stat"><strong>{{ e.categoryBudget | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong><span>{{ e.categoryName }} budget</span></div>
+      <div class="stat"><strong>{{ e.categoryApproved | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong><span>Already approved</span></div>
+      <div class="stat" [class.warn]="(after() ?? 0) < 0">
+        <strong>{{ after() | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong>
+        <span>{{ e.status === 'Approved' ? 'Remaining (this one included)' : 'Remaining if approved' }}</span>
+      </div>
+    } @else {
+      <div class="stat warn"><strong>No budget</strong><span>for {{ e.categoryName }} on this project</span></div>
+    }
+  </section>
+
+  <section class="card section">
+    <dl class="facts">
+      <div><dt>Expense date</dt><dd>{{ e.expenseDate | date: 'dd MMM yyyy' }}</dd></div>
+      <div><dt>Paid by</dt><dd>{{ modeLabel(e.paymentMode) }}</dd></div>
+      <div><dt>Vendor</dt><dd>{{ e.vendor || '–' }}</dd></div>
+      <div><dt>Bill or receipt</dt><dd>{{ e.referenceNumber || '–' }}</dd></div>
+      <div><dt>Created</dt><dd>{{ e.createdAt | date: 'dd MMM yyyy' }}</dd></div>
+      @if (e.submittedAt) { <div><dt>Submitted</dt><dd>{{ e.submittedAt | date: 'dd MMM yyyy, hh:mm a' }}</dd></div> }
+      <div class="wide"><dt>Description</dt><dd class="pre">{{ e.description }}</dd></div>
+    </dl>
+  </section>
+}
+
+<app-confirm-dialog />

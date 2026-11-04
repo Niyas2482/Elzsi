@@ -1,0 +1,9 @@
+tr.reversed { background: #fafbfd; }
+tr.reversed td { color: var(--muted); }
+.pill.off { background: #eceff4; color: #4a5565; }
+
+.decision {
+  display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 14px;
+  background: var(--bg); border-radius: 10px; border-left: 4px solid var(--orange);
+}
+.decision .hint { margin: 0; }

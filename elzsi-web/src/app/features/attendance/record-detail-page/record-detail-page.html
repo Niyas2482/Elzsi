@@ -1,0 +1,113 @@
+@if (loading()) {
+  <p role="status">Loading record…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'attendance', 'records']">Back to records</a>
+} @else if (record(); as r) {
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a [routerLink]="[base(), 'attendance', 'records']">Attendance</a> / <span>{{ r.workerName }} · {{ r.attendanceDate | date: 'dd MMM yyyy' }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ r.workerName }}</h1>
+      <p class="muted sub">{{ r.workerCode }} · {{ r.tradeName }} · {{ r.projectCode }} · {{ r.projectName }}</p>
+    </div>
+    <app-attendance-badge [status]="r.status" />
+  </div>
+
+  <section class="card">
+    <dl class="facts">
+      <div><dt>Date</dt><dd>{{ r.attendanceDate | date: 'EEEE, dd MMM yyyy' }}</dd></div>
+      <div><dt>Hours worked</dt><dd>{{ r.hoursWorked ?? '–' }}</dd></div>
+      <div><dt>Overtime hours</dt><dd>{{ r.overtimeHours > 0 ? r.overtimeHours : '–' }}</dd></div>
+      <div><dt>Marked by</dt><dd>{{ r.markedByName || '–' }} on {{ r.createdAt | date: 'dd MMM yyyy, hh:mm a' }}</dd></div>
+      @if (r.updatedAt) { <div><dt>Last corrected</dt><dd>{{ r.updatedAt | date: 'dd MMM yyyy, hh:mm a' }}</dd></div> }
+      <div class="wide"><dt>Remarks</dt><dd>{{ r.remarks || 'No remarks.' }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card block">
+    <h2>Correct this record</h2>
+
+    @if (!r.canCorrect) {
+      <div class="note" role="status">{{ r.correctBlockedReason }}</div>
+    } @else {
+      <p class="hint">Saved attendance is never overwritten. A correction needs a reason, and the old values stay in the history below.</p>
+
+      <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+        @if (banner()) {
+          <div class="alert" role="alert">
+            {{ banner() }}
+            @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+          </div>
+        }
+
+        <div class="grid2">
+          <div class="field">
+            <label for="status">Status</label>
+            <select id="status" formControlName="status">
+              @for (s of statuses; track s) { <option [value]="s">{{ statusLabel(s) }}</option> }
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="hours">Hours worked</label>
+            <input id="hours" type="number" min="0" max="24" step="0.25" inputmode="decimal"
+                   formControlName="hoursWorked" [attr.aria-invalid]="entryError() ? true : null" />
+          </div>
+
+          <div class="field">
+            <label for="overtime">Overtime hours</label>
+            <input id="overtime" type="number" min="0" max="24" step="0.25" inputmode="decimal"
+                   formControlName="overtimeHours" [attr.aria-invalid]="entryError() ? true : null" />
+          </div>
+
+          <div class="field">
+            <label for="remarks">Remarks (optional)</label>
+            <input id="remarks" type="text" maxlength="500" formControlName="remarks" autocomplete="off" />
+            @if (err('remarks'); as m) { <small class="err">{{ m }}</small> }
+          </div>
+
+          @if (entryError(); as m) { <small class="err span2" role="alert">{{ m }}</small> }
+
+          <div class="field span2">
+            <label for="reason">Reason for the correction</label>
+            <textarea id="reason" rows="3" maxlength="500" formControlName="reason"
+                      [attr.aria-invalid]="err('reason') ? true : null"></textarea>
+            @if (err('reason'); as m) { <small class="err">{{ m }}</small> }
+            @else { <small class="hint">{{ form.controls.reason.value.length }} / 500</small> }
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="btn primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save correction' }}</button>
+        </div>
+      </form>
+    }
+  </section>
+
+  <section class="card block">
+    <h2>Correction history ({{ history().length }})</h2>
+    @if (history().length === 0) {
+      <p class="muted">This record has never been corrected.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>When</th><th>By</th><th>Before</th><th>After</th><th>Reason</th></tr></thead>
+          <tbody>
+            @for (c of history(); track c.id) {
+              <tr>
+                <td data-label="When">{{ c.correctedAt | date: 'dd MMM yyyy, hh:mm a' }}</td>
+                <td data-label="By">{{ c.correctedByName || '–' }}</td>
+                <td data-label="Before">{{ describe(c.oldStatus, c.oldHoursWorked, c.oldOvertimeHours) }}</td>
+                <td data-label="After">{{ describe(c.newStatus, c.newHoursWorked, c.newOvertimeHours) }}</td>
+                <td data-label="Reason" class="wrap">{{ c.reason }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

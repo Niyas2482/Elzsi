@@ -1,0 +1,32 @@
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+
+# .NET build files
+bin/
+obj/
+[Bb]uild/
+
+# Angular
+node_modules/
+dist/
+.angular/
+npm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Secrets
+appsettings.Development.json
+
+# Database files
+*.mdf
+*.ldf
+
+# Operating system
+.DS_Store
+Thumbs.db

@@ -1,0 +1,91 @@
+<div class="page-head">
+  <div>
+    <h1>Attendance</h1>
+    <p class="muted sub">Days and hours per worker for a date range.</p>
+  </div>
+  @if (summary() && summary()!.rows.length > 0) {
+    <button type="button" class="btn" [disabled]="downloading()" (click)="download()">
+      {{ downloading() ? 'Preparing…' : 'Download CSV' }}
+    </button>
+  }
+</div>
+
+<app-attendance-tabs />
+
+<section class="card">
+  <div class="controls">
+    <div class="field project">
+      <label for="project">Project</label>
+      <select id="project" (change)="onProject($event)">
+        <option value="" [selected]="!projectId()">Select a project</option>
+        @for (p of projects(); track p.id) {
+          <option [value]="p.id" [selected]="projectId() === p.id">{{ p.projectCode }} · {{ p.projectName }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="from">From</label>
+      <input id="from" type="date" [value]="from()" [max]="today" (change)="onFrom($event)" />
+    </div>
+    <div class="field">
+      <label for="to">To</label>
+      <input id="to" type="date" [value]="to()" [max]="today" (change)="onTo($event)" />
+    </div>
+  </div>
+
+  @if (rangeError()) {
+    <div class="alert" role="alert">{{ rangeError() }}</div>
+  }
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="retry()">Try again</button></div>
+  } @else if (!projectId()) {
+    <p class="state">Choose a project to see its summary.</p>
+  } @else if (loading() && !summary()) {
+    <p class="state" role="status">Loading the summary…</p>
+  } @else if (summary(); as s) {
+    <h2 class="title">{{ s.projectCode }} · {{ s.projectName }} · {{ formatDate(s.from) }} to {{ formatDate(s.to) }}</h2>
+
+    @if (s.rows.length === 0) {
+      <p class="state">No workers or attendance in this range.</p>
+    } @else {
+      <div class="totals" aria-label="Totals">
+        <div class="tot"><strong>{{ s.totals.workedDays }}</strong><span>Worked days</span></div>
+        <div class="tot"><strong>{{ s.totals.totalHours }}</strong><span>Total hours</span></div>
+        <div class="tot"><strong>{{ s.totals.overtimeHours }}</strong><span>Overtime hours</span></div>
+        <div class="tot"><strong>{{ s.totals.absentDays }}</strong><span>Absent days</span></div>
+        <div class="tot"><strong>{{ s.totals.leaveDays }}</strong><span>Leave days</span></div>
+      </div>
+
+      <div class="table-wrap" [class.dim]="loading()">
+        <table class="data stack">
+          <thead>
+            <tr>
+              <th>Worker</th><th>Trade</th>
+              <th class="num">Present</th><th class="num">Half day</th><th class="num">Overtime</th>
+              <th class="num">Absent</th><th class="num">Leave</th>
+              <th class="num">Worked days</th><th class="num">Hours</th><th class="num">OT hours</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of s.rows; track r.workerId) {
+              <tr>
+                <td data-label="Worker">{{ r.workerName }}<small class="muted block">{{ r.workerCode }}</small></td>
+                <td data-label="Trade">{{ r.trade }}</td>
+                <td data-label="Present" class="num">{{ r.presentDays }}</td>
+                <td data-label="Half day" class="num">{{ r.halfDays }}</td>
+                <td data-label="Overtime" class="num">{{ r.overtimeDays }}</td>
+                <td data-label="Absent" class="num">{{ r.absentDays }}</td>
+                <td data-label="Leave" class="num">{{ r.leaveDays }}</td>
+                <td data-label="Worked days" class="num"><strong>{{ r.workedDays }}</strong></td>
+                <td data-label="Hours" class="num">{{ r.totalHours }}</td>
+                <td data-label="OT hours" class="num">{{ r.overtimeHours }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="hint note-line">Worked days = Present + Overtime + half of each Half day. Days not marked are not counted. Wages are not calculated here.</p>
+    }
+  }
+</section>

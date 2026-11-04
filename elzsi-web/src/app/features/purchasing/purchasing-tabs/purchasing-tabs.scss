@@ -1,0 +1,7 @@
+.tabs { display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 2px solid var(--border); overflow-x: auto; }
+.tabs a {
+  flex-shrink: 0; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px;
+  border-bottom: 3px solid transparent; margin-bottom: -2px; color: var(--muted); font-weight: 700; text-decoration: none;
+}
+.tabs a:hover { color: var(--navy); }
+.tabs a.active { color: var(--navy); border-bottom-color: var(--orange); }

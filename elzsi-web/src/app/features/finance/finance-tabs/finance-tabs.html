@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="Finance sections">
+  <a [routerLink]="[base(), 'finance', 'expenses']" routerLinkActive="active">Expenses</a>
+  <a [routerLink]="[base(), 'finance', 'budgets']" routerLinkActive="active">Budgets</a>
+  @if (canSetup()) { <a [routerLink]="[base(), 'finance', 'setup']" routerLinkActive="active">Setup</a> }
+</nav>

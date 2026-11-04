@@ -1,0 +1,73 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to material' : 'Back to materials' }}</a>
+<div class="page-head">
+  <h1>{{ isEdit() ? 'Edit material' : 'New material' }}</h1>
+  @if (material(); as m) { <span class="muted code">{{ m.materialCode }}</span> }
+</div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+      </div>
+    }
+
+    <div class="grid2">
+      <div class="field span2">
+        <label for="name">Material name</label>
+        <input id="name" formControlName="name" maxlength="200" autocomplete="off" [attr.aria-invalid]="err('name') ? true : null" />
+        @if (err('name'); as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="categoryId">Category</label>
+        <select id="categoryId" formControlName="categoryId" [attr.aria-invalid]="err('categoryId') ? true : null">
+          <option [ngValue]="0">Select category</option>
+          @for (c of categories(); track c.id) { <option [ngValue]="c.id">{{ c.name }}{{ c.isActive ? '' : ' (switched off)' }}</option> }
+        </select>
+        @if (err('categoryId'); as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="unitId">Unit</label>
+        <select id="unitId" formControlName="unitId" [attr.aria-invalid]="err('unitId') ? true : null">
+          <option [ngValue]="0">Select unit</option>
+          @for (u of units(); track u.id) { <option [ngValue]="u.id">{{ u.name }} ({{ u.code }}){{ u.isActive ? '' : ' (switched off)' }}</option> }
+        </select>
+        @if (err('unitId'); as m) { <small class="err">{{ m }}</small> }
+        @else if (isEdit() && material()?.hasMovements) { <small class="hint">The unit cannot change because stock has already moved.</small> }
+      </div>
+
+      <div class="field">
+        <label for="standardUnitCost">Cost per unit (₹)</label>
+        <input id="standardUnitCost" type="number" step="0.01" min="0" inputmode="decimal" formControlName="standardUnitCost"
+               [attr.aria-invalid]="err('standardUnitCost') ? true : null" />
+        @if (err('standardUnitCost'); as m) { <small class="err">{{ m }}</small> }
+        @else { <small class="hint">Used to value stock. Up to 4 decimal places.</small> }
+      </div>
+
+      <div class="field">
+        <label for="minimumStock">Minimum stock</label>
+        <input id="minimumStock" type="number" step="any" min="0" inputmode="decimal" formControlName="minimumStock"
+               [attr.aria-invalid]="err('minimumStock') ? true : null" />
+        @if (err('minimumStock'); as m) { <small class="err">{{ m }}</small> }
+        @else { <small class="hint">Below this total, the material shows as low stock. Use 0 for none.</small> }
+      </div>
+
+      <div class="field span2">
+        <label for="description">Description (optional)</label>
+        <textarea id="description" rows="3" formControlName="description" maxlength="500"></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn primary" [disabled]="saving()">{{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create material' }}</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

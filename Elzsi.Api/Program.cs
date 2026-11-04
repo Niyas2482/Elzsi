@@ -1,0 +1,220 @@
+using System.Text;
+using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Elzsi.Api.Authorization;
+using Elzsi.Api.Configurations;
+using Elzsi.Api.Constants;
+using Elzsi.Api.Data;
+using Elzsi.Api.Data.Seed;
+using Elzsi.Api.Exceptions;
+using Elzsi.Api.Filters;
+using Elzsi.Api.IRepository;
+using Elzsi.Api.IServices;
+using Elzsi.Api.Repository;
+using Elzsi.Api.Services;
+using FluentValidation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// =====================================================================
+// PART 1: REGISTER SERVICES  (everything here must come BEFORE Build())
+// =====================================================================
+
+// ---- Settings ----
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+if (Encoding.UTF8.GetByteCount(jwt.Key) < 32)
+    throw new InvalidOperationException("Jwt:Key is missing or too short. Set it in User Secrets (at least 32 characters).");
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
+
+// ---- Controllers + automatic validation ----
+builder.Services.AddControllers(o => o.Filters.Add<ValidationFilter>())
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+builder.Services.AddOpenApi();
+
+// ---- Errors ----
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+
+// ---- Database ----
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("Default"),
+        sql => sql.EnableRetryOnFailure()));
+
+// ---- Repositories: the only classes that talk to the database ----
+builder.Services.AddScoped<IAuditRepository, AuditRepository>();
+builder.Services.AddScoped<ISecurityRepository, SecurityRepository>();
+builder.Services.AddScoped<ISequenceRepository, SequenceRepository>();
+builder.Services.AddScoped<IAuthRepository, AuthRepository>();
+builder.Services.AddScoped<IClientRepository, ClientRepository>();
+builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<ITradeRepository, TradeRepository>();
+builder.Services.AddScoped<IWorkerRepository, WorkerRepository>();
+builder.Services.AddScoped<ITaskRepository, TaskRepository>();
+builder.Services.AddScoped<IAttendanceRepository, AttendanceRepository>();
+builder.Services.AddScoped<ISubcontractorRepository, SubcontractorRepository>();
+builder.Services.AddScoped<IContractRepository, ContractRepository>();
+builder.Services.AddScoped<ISiteReportRepository, SiteReportRepository>();
+builder.Services.AddScoped<ICatalogRepository, CatalogRepository>();
+builder.Services.AddScoped<IMaterialRepository, MaterialRepository>();
+builder.Services.AddScoped<IStockRepository, StockRepository>();
+builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
+builder.Services.AddScoped<IProcurementRepository, ProcurementRepository>();
+builder.Services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
+builder.Services.AddScoped<IGoodsReceiptRepository, GoodsReceiptRepository>();
+builder.Services.AddScoped<IFinanceRepository, FinanceRepository>();
+builder.Services.AddScoped<IExpenseRepository, ExpenseRepository>();
+builder.Services.AddScoped<ISupplierBillRepository, SupplierBillRepository>();
+
+// ---- Services: the business rules ----
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<IAuditService, AuditService>();
+builder.Services.AddScoped<IPermissionChecker, PermissionChecker>();
+builder.Services.AddScoped<IProjectAccessService, ProjectAccessService>();
+builder.Services.AddScoped<INumberSequenceService, NumberSequenceService>();
+builder.Services.AddScoped<IClientService, ClientService>();
+builder.Services.AddScoped<IProjectService, ProjectService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<ITradeService, TradeService>();
+builder.Services.AddScoped<IWorkerService, WorkerService>();
+builder.Services.AddScoped<ITaskService, TaskService>();
+builder.Services.AddScoped<IAttendanceService, AttendanceService>();
+builder.Services.AddScoped<ISubcontractorService, SubcontractorService>();
+builder.Services.AddScoped<IContractService, ContractService>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
+builder.Services.AddScoped<ISiteReportService, SiteReportService>();
+builder.Services.AddScoped<ICatalogService, CatalogService>();
+builder.Services.AddScoped<IMaterialService, MaterialService>();
+builder.Services.AddScoped<IStockService, StockService>();
+builder.Services.AddScoped<ISupplierService, SupplierService>();
+builder.Services.AddScoped<IPurchaseRequestService, PurchaseRequestService>();
+builder.Services.AddScoped<IQuotationService, QuotationService>();
+builder.Services.AddScoped<IStockLedger, StockLedger>();
+builder.Services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+builder.Services.AddScoped<IGoodsReceiptService, GoodsReceiptService>();
+builder.Services.AddScoped<IFinanceSetupService, FinanceSetupService>();
+builder.Services.AddScoped<IBudgetService, BudgetService>();
+builder.Services.AddScoped<IExpenseService, ExpenseService>();
+builder.Services.AddScoped<ISupplierBillService, SupplierBillService>();
+builder.Services.AddScoped<ISupplierPaymentService, SupplierPaymentService>();
+
+// ---- JWT login check ----
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.MapInboundClaims = false;   // keep short claim names: sub, org, role
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = "sub",
+            RoleClaimType = "role"
+        };
+
+        o.Events = new JwtBearerEvents
+        {
+            // On every request: is this user still active, and is the token still the latest one?
+            OnTokenValidated = async ctx =>
+            {
+                var sub = ctx.Principal?.FindFirst("sub")?.Value;
+                var stamp = ctx.Principal?.FindFirst("stamp")?.Value;
+                if (!long.TryParse(sub, out var userId) || !Guid.TryParse(stamp, out var stampGuid))
+                {
+                    ctx.Fail("Invalid token.");
+                    return;
+                }
+
+                var security = ctx.HttpContext.RequestServices.GetRequiredService<ISecurityRepository>();
+                var state = await security.GetUserStateAsync(userId, ctx.HttpContext.RequestAborted);
+
+                if (state is null || !state.IsActive || !state.OrganizationActive || state.SecurityStamp != stampGuid)
+                    ctx.Fail("Account disabled or session no longer valid.");
+            }
+        };
+    });
+
+builder.Services.AddAuthorization(o =>
+{
+    o.AddPolicy(PolicyNames.AdminOnly, p => p.RequireRole(Roles.Admin));
+    o.AddPolicy(PolicyNames.ManagerOnly, p => p.RequireRole(Roles.Manager));
+
+    // One policy per permission code, e.g. [Authorize(Policy = Permissions.ProjectsRead)]
+    foreach (var (code, _) in Permissions.All)
+        o.AddPolicy(code, p => p.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(code)));
+});
+
+// ---- Limit attempts per IP ----
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("refresh", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+});
+
+// ---- Allow the Angular app to call this API ----
+builder.Services.AddCors(o => o.AddPolicy("Angular", p => p
+    .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>())
+    .AllowAnyHeader()
+    .AllowAnyMethod()
+    .AllowCredentials()));   // needed so the browser sends the refresh cookie
+
+// =====================================================================
+// PART 2: BUILD, THEN SET UP THE REQUEST PIPELINE
+// =====================================================================
+
+var app = builder.Build();
+
+// Roles and permissions are always seeded. Test users are seeded in Development only.
+using (var scope = app.Services.CreateScope())
+{
+    await DbSeeder.SeedAsync(scope.ServiceProvider, app.Configuration, seedUsers: app.Environment.IsDevelopment());
+}
+
+using (var setupScope = app.Services.CreateScope())
+{
+    var setupDb = setupScope.ServiceProvider.GetRequiredService<Elzsi.Api.Data.AppDbContext>();
+    await Elzsi.Api.Data.Seed.StockSetupSeeder.EnsureAsync(setupDb);
+}
+
+using (var financeScope = app.Services.CreateScope())
+{
+    var financeDb = financeScope.ServiceProvider.GetRequiredService<Elzsi.Api.Data.AppDbContext>();
+    await Elzsi.Api.Data.Seed.FinanceSetupSeeder.EnsureAsync(financeDb);
+}
+
+app.UseCors("Angular");          // first, so even error replies carry the CORS headers
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseHttpsRedirection();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();

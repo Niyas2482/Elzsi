@@ -1,0 +1,165 @@
+<div class="page-head">
+  <div>
+    <h1>Inventory setup</h1>
+    <p class="muted sub">The stores, units and categories that stock depends on.</p>
+  </div>
+</div>
+
+<app-inventory-tabs />
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load()">Try again</button></div>
+} @else {
+  <div class="subtabs" role="tablist" aria-label="Setup sections">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'stores'" [class.active]="tab() === 'stores'" (click)="setTab('stores')">Stores ({{ stores().length }})</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'units'" [class.active]="tab() === 'units'" (click)="setTab('units')">Units ({{ units().length }})</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'categories'" [class.active]="tab() === 'categories'" (click)="setTab('categories')">Categories ({{ categories().length }})</button>
+  </div>
+
+  <!-- ===================== STORES ===================== -->
+  @if (tab() === 'stores') {
+    <section class="card">
+      <p class="hint intro">A <strong>warehouse</strong> belongs to the company. A <strong>project store</strong> belongs to one project, and that project's manager works with it.</p>
+
+      <form class="inline-form add" [formGroup]="storeForm" (submit)="$event.preventDefault(); addStore()">
+        <div class="field grow">
+          <label for="storeName">New store</label>
+          <input id="storeName" formControlName="name" maxlength="100" autocomplete="off" placeholder="For example: Tower Site Store" />
+        </div>
+        <div class="field">
+          <label for="storeType">Type</label>
+          <select id="storeType" formControlName="locationType">
+            <option value="ProjectSite">Project store</option>
+            <option value="Warehouse">Warehouse</option>
+          </select>
+        </div>
+        @if (storeForm.controls.locationType.value === 'ProjectSite') {
+          <div class="field">
+            <label for="storeProject">Project</label>
+            <select id="storeProject" formControlName="projectId">
+              <option [ngValue]="0">Select project</option>
+              @for (p of projects(); track p.id) { <option [ngValue]="p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+            </select>
+          </div>
+        }
+        <button type="submit" class="btn primary" [disabled]="busy()">Add store</button>
+      </form>
+      @if (formError()) { <p class="err">{{ formError() }}</p> }
+
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Store</th><th>Type</th><th>Project</th><th class="num">Stock lines</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            @for (s of stores(); track s.id) {
+              <tr>
+                <td data-label="Store">
+                  @if (editingStoreId() === s.id) { <input class="inline" [formControl]="editName" maxlength="100" aria-label="Store name" /> }
+                  @else { {{ s.name }} }
+                </td>
+                <td data-label="Type">{{ s.locationType === 'Warehouse' ? 'Warehouse' : 'Project store' }}</td>
+                <td data-label="Project">{{ s.projectCode || '–' }}</td>
+                <td data-label="Stock lines" class="num">{{ s.stockLines }}</td>
+                <td data-label="Status"><span class="pill" [class.off]="!s.isActive">{{ s.isActive ? '✔ Active' : '✖ Off' }}</span></td>
+                <td data-label="Actions" class="actions">
+                  @if (editingStoreId() === s.id) {
+                    <button type="button" class="link-btn" [disabled]="busy()" (click)="saveStore(s)">Save</button>
+                    <button type="button" class="link-btn" (click)="editingStoreId.set(null)">Cancel</button>
+                  } @else {
+                    <button type="button" class="link-btn" (click)="startEditStore(s)">Rename</button>
+                    <button type="button" class="link-btn" [disabled]="busy()" (click)="toggleStore(s)">{{ s.isActive ? 'Switch off' : 'Switch on' }}</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <!-- ===================== UNITS ===================== -->
+  @if (tab() === 'units') {
+    <section class="card">
+      <p class="hint intro">The unit decides how quantities are counted. <strong>Decimal places</strong> is how fine a quantity may be: bags 0, kilograms 2.</p>
+
+      <form class="inline-form add" [formGroup]="unitForm" (submit)="$event.preventDefault(); addUnit()">
+        <div class="field">
+          <label for="unitCode">Code</label>
+          <input id="unitCode" formControlName="code" maxlength="10" autocomplete="off" placeholder="bag" />
+        </div>
+        <div class="field grow">
+          <label for="unitName">Name</label>
+          <input id="unitName" formControlName="name" maxlength="50" autocomplete="off" placeholder="Bag" />
+        </div>
+        <div class="field">
+          <label for="unitDecimals">Decimal places</label>
+          <input id="unitDecimals" type="number" min="0" max="3" step="1" formControlName="decimalPlaces" />
+        </div>
+        <button type="submit" class="btn primary" [disabled]="busy()">Add unit</button>
+      </form>
+      @if (formError()) { <p class="err">{{ formError() }}</p> }
+
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Code</th><th>Name</th><th class="num">Decimal places</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            @for (u of units(); track u.id) {
+              <tr>
+                <td data-label="Code">{{ u.code }}</td>
+                <td data-label="Name">{{ u.name }}</td>
+                <td data-label="Decimal places" class="num">{{ u.decimalPlaces }}</td>
+                <td data-label="Status"><span class="pill" [class.off]="!u.isActive">{{ u.isActive ? '✔ Active' : '✖ Off' }}</span></td>
+                <td data-label="Actions" class="actions">
+                  <button type="button" class="link-btn" [disabled]="busy()" (click)="toggleUnit(u)">{{ u.isActive ? 'Switch off' : 'Switch on' }}</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  <!-- ===================== CATEGORIES ===================== -->
+  @if (tab() === 'categories') {
+    <section class="card">
+      <form class="inline-form add" [formGroup]="categoryForm" (submit)="$event.preventDefault(); addCategory()">
+        <div class="field grow">
+          <label for="catName">New category</label>
+          <input id="catName" formControlName="name" maxlength="100" autocomplete="off" placeholder="For example: Waterproofing" />
+        </div>
+        <button type="submit" class="btn primary" [disabled]="busy()">Add category</button>
+      </form>
+      @if (formError()) { <p class="err">{{ formError() }}</p> }
+
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Category</th><th class="num">Materials</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            @for (c of categories(); track c.id) {
+              <tr>
+                <td data-label="Category">
+                  @if (editingCategoryId() === c.id) { <input class="inline" [formControl]="editName" maxlength="100" aria-label="Category name" /> }
+                  @else { {{ c.name }} }
+                </td>
+                <td data-label="Materials" class="num">{{ c.materialCount }}</td>
+                <td data-label="Status"><span class="pill" [class.off]="!c.isActive">{{ c.isActive ? '✔ Active' : '✖ Off' }}</span></td>
+                <td data-label="Actions" class="actions">
+                  @if (editingCategoryId() === c.id) {
+                    <button type="button" class="link-btn" [disabled]="busy()" (click)="saveCategory(c)">Save</button>
+                    <button type="button" class="link-btn" (click)="editingCategoryId.set(null)">Cancel</button>
+                  } @else {
+                    <button type="button" class="link-btn" (click)="startEditCategory(c)">Rename</button>
+                    <button type="button" class="link-btn" [disabled]="busy()" (click)="toggleCategory(c)">{{ c.isActive ? 'Switch off' : 'Switch on' }}</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}

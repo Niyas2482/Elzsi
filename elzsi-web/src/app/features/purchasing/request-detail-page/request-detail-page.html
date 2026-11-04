@@ -1,0 +1,229 @@
+@if (loading()) {
+  <p role="status">Loading request…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'purchasing', 'requests']">Back to requests</a>
+} @else if (request(); as r) {
+  <nav class="crumbs" aria-label="Breadcrumb"><a [routerLink]="[base(), 'purchasing', 'requests']">Purchase requests</a> / <span>{{ r.prNumber }}</span></nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ r.prNumber }}</h1>
+      <p class="muted sub"><a [routerLink]="[base(), 'projects', r.projectId]">{{ r.projectCode }} · {{ r.projectName }}</a> · by {{ r.createdByName || '–' }}</p>
+    </div>
+    <div class="head-actions">
+      <app-purchasing-badge kind="priority" [value]="r.priority" />
+      <app-purchasing-badge kind="request" [value]="r.status" />
+      @if (r.canEdit) { <a class="btn" [routerLink]="[base(), 'purchasing', 'requests', r.id, 'edit']">Edit</a> }
+      @if (r.canSubmit) { <button type="button" class="btn primary" [disabled]="busy()" (click)="submit()">Submit</button> }
+      @if (r.canReopen) { <button type="button" class="btn primary" [disabled]="busy()" (click)="reopen()">Reopen and fix</button> }
+      @if (r.canDiscard) { <button type="button" class="btn danger" [disabled]="busy()" (click)="discard()">Discard draft</button> }
+      @if (r.canDecide) {
+        <button type="button" class="btn primary" [disabled]="busy()" (click)="startPanel('approve')">Approve</button>
+        <button type="button" class="btn" [disabled]="busy()" (click)="startPanel('reject')">Reject</button>
+      }
+      @if (r.canCancel) { <button type="button" class="btn danger" [disabled]="busy()" (click)="startPanel('cancel')">Cancel request</button> }
+    </div>
+  </div>
+
+  @if (r.status === 'Rejected' && r.decisionNote) {
+    <div class="note" role="status"><strong>Rejected by {{ r.decidedByName || 'the approver' }}:</strong> {{ r.decisionNote }}@if (r.canReopen) { Reopen it, fix it and submit again. }</div>
+  }
+  @if (r.status === 'Cancelled' && r.decisionNote) {
+    <div class="note" role="status"><strong>Cancelled by {{ r.decidedByName || '–' }}:</strong> {{ r.decisionNote }}</div>
+  }
+  @if (r.status === 'Approved' || r.status === 'Ordered') {
+    <div class="note ok" role="status">✔ Approved by {{ r.decidedByName || 'the approver' }} on {{ r.decidedAt | date: 'dd MMM yyyy' }}.@if (r.decisionNote) { {{ r.decisionNote }} }</div>
+  }
+
+  @if (panel(); as p) {
+    <div class="decision" role="group" aria-label="Decision">
+      <strong>{{ p === 'approve' ? 'Approve this request' : p === 'reject' ? 'Reject this request' : 'Cancel this request' }}</strong>
+      <div class="field">
+        <label for="note">{{ p === 'approve' ? 'Note (optional)' : p === 'reject' ? 'Why is it rejected? (required)' : 'Reason (required)' }}</label>
+        <textarea id="note" rows="2" maxlength="500" [value]="note()" (input)="onNote($event)"></textarea>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn" [class.primary]="p === 'approve'" [class.danger]="p !== 'approve'" [disabled]="busy()" (click)="confirmPanel()">
+          {{ p === 'approve' ? 'Confirm approval' : p === 'reject' ? 'Confirm rejection' : 'Confirm cancellation' }}
+        </button>
+        <button type="button" class="btn" (click)="panel.set(null)">Back</button>
+      </div>
+    </div>
+  }
+
+  <section class="card section">
+    <dl class="facts">
+      <div><dt>Required by</dt><dd>{{ r.requiredByDate | date: 'dd MMM yyyy' }}</dd></div>
+      <div><dt>Created</dt><dd>{{ r.createdAt | date: 'dd MMM yyyy' }}</dd></div>
+      @if (r.submittedAt) { <div><dt>Submitted</dt><dd>{{ r.submittedAt | date: 'dd MMM yyyy, hh:mm a' }}</dd></div> }
+      @if (r.notes) { <div class="wide"><dt>Notes</dt><dd class="pre">{{ r.notes }}</dd></div> }
+    </dl>
+
+    <h2 class="card-title section">Materials ({{ r.lines.length }})</h2>
+    <div class="table-wrap">
+      <table class="data stack">
+        <thead><tr><th>Code</th><th>Material</th><th class="num">Quantity</th><th>Note</th></tr></thead>
+        <tbody>
+          @for (l of r.lines; track l.id) {
+            <tr>
+              <td data-label="Code">{{ l.materialCode }}</td>
+              <td data-label="Material">{{ l.materialName }}</td>
+              <td data-label="Quantity" class="num"><strong>{{ l.quantity | number: '1.0-3' }}</strong> {{ l.unitCode }}</td>
+              <td data-label="Note" class="wrap">{{ l.note || '–' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  @if (canManage() && (quotes().length > 0 || r.canQuote)) {
+    <section class="card section">
+      <div class="titlebar">
+        <h2 class="card-title">Quotations ({{ quotes().length }})</h2>
+        <div class="head-actions">
+          @if (quotes().length > 0) { <button type="button" class="btn" (click)="showCompare.set(!showCompare())">{{ showCompare() ? 'Hide comparison' : 'Compare prices' }}</button> }
+          @if (r.canQuote) { <a class="btn primary" [routerLink]="[base(), 'purchasing', 'requests', r.id, 'quotations', 'new']">+ Record quotation</a> }
+        </div>
+      </div>
+
+      @if (quotes().length === 0) {
+        <p class="muted">No quotations yet. Ask suppliers for prices, then record them here.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="data stack">
+            <thead><tr><th>Quotation</th><th>Supplier</th><th>Valid until</th><th class="num">Delivery</th><th>Lines</th><th class="num">Total (with GST)</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              @for (q of quotes(); track q.id) {
+                <tr>
+                  <td data-label="Quotation">{{ q.quotationNumber }}</td>
+                  <td data-label="Supplier">{{ q.supplierName }}</td>
+                  <td data-label="Valid until">
+                    @if (q.validUntil) { {{ q.validUntil | date: 'dd MMM yyyy' }} } @else { <span class="muted">No limit</span> }
+                    @if (q.isExpired) { <small class="late block">⚠ Expired</small> }
+                  </td>
+                  <td data-label="Delivery" class="num">{{ q.deliveryDays === null ? '–' : q.deliveryDays + ' days' }}</td>
+                  <td data-label="Lines">{{ q.linesQuoted }} of {{ q.totalLines }}@if (!q.coversAllLines) { <small class="muted block">Partial</small> }</td>
+                  <td data-label="Total (with GST)" class="num"><strong>{{ q.grandTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong></td>
+                  <td data-label="Status"><app-purchasing-badge kind="quotation" [value]="q.status" /></td>
+                  <td data-label="Actions" class="actions">
+                    @if (q.status === 'Selected' && !q.isExpired && canOrder()) {
+                      <a class="link-btn" [routerLink]="[base(), 'purchasing', 'requests', r.id, 'orders', 'new']" [queryParams]="{ quotationId: q.id }">Create order</a>
+                    }
+                    @if (q.canSelect) { <button type="button" class="link-btn" [disabled]="busy()" (click)="select(q)">Select</button> }
+                    @if (q.canUnselect) { <button type="button" class="link-btn" [disabled]="busy()" (click)="unselect(q)">Unselect</button> }
+                    @if (q.canEdit) { <a class="link-btn" [routerLink]="[base(), 'purchasing', 'quotations', q.id, 'edit']">Edit</a> }
+                    @if (q.canDelete) { <button type="button" class="link-btn" [disabled]="busy()" (click)="remove(q)">Delete</button> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (showCompare() && comparison(); as c) {
+        <h3 class="card-title section">Price comparison</h3>
+        <p class="hint">The lowest price on each line is shaded. The ★ marks the cheapest quotation that covers every line and has not expired.</p>
+        <div class="table-wrap">
+          <table class="data cmp">
+            <thead>
+              <tr>
+                <th>Material</th><th class="num">Quantity</th>
+                @for (s of c.suppliers; track s.quotationId) {
+                  <th class="num" [class.cheapest]="s.isCheapest">
+                    {{ s.supplierName }}
+                    @if (s.isCheapest) { <small>★ Cheapest</small> }
+                    @if (s.isExpired) { <small class="late">Expired</small> }
+                    @if (s.status === 'Selected') { <small>Selected</small> }
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of c.lines; track l.purchaseRequestLineId) {
+                <tr>
+                  <td>{{ l.materialName }}</td>
+                  <td class="num">{{ l.quantity | number: '1.0-3' }} {{ l.unitCode }}</td>
+                  @for (x of l.quotes; track x.quotationId) {
+                    <td class="num" [class.best]="x.isLowest">
+                      @if (x.unitPrice !== null) {
+                        {{ x.unitPrice | currency: 'INR' : 'symbol' : '1.2-4' : 'en-IN' }}
+                        <small>GST {{ x.taxPercent }}% · {{ x.lineTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</small>
+                      } @else { <span class="muted">Not quoted</span> }
+                    </td>
+                  }
+                </tr>
+              }
+              <tr class="totalrow">
+                <td colspan="2"><strong>Total</strong></td>
+                @for (s of c.suppliers; track s.quotationId) {
+                  <td class="num">
+                    <strong>{{ s.grandTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong>
+                    <small>{{ s.linesQuoted }} of {{ s.totalLines }} lines · {{ s.deliveryDays === null ? 'delivery n/a' : s.deliveryDays + ' days' }}</small>
+                  </td>
+                }
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
+  @if (orders().length > 0 || canOrder()) {
+    <section class="card section">
+      <div class="titlebar">
+        <h2 class="card-title">Purchase orders ({{ orders().length }})</h2>
+        @if (canOrder()) { <a class="btn primary" [routerLink]="[base(), 'purchasing', 'requests', r.id, 'orders', 'new']">+ Create order</a> }
+      </div>
+
+      @if (canManage() && remaining().length > 0) {
+        <p class="hint">{{ leftToOrder() === 0 ? 'Everything on this request is on an order.' : leftToOrder() + (leftToOrder() === 1 ? ' material still has' : ' materials still have') + ' a quantity left to order.' }}</p>
+        <div class="table-wrap">
+          <table class="data stack">
+            <thead><tr><th>Material</th><th class="num">Requested</th><th class="num">On orders</th><th class="num">Left to order</th></tr></thead>
+            <tbody>
+              @for (x of remaining(); track x.purchaseRequestLineId) {
+                <tr>
+                  <td data-label="Material">{{ x.materialName }}<small class="muted block">{{ x.materialCode }}</small></td>
+                  <td data-label="Requested" class="num">{{ x.requestedQuantity | number: '1.0-3' }} {{ x.unitCode }}</td>
+                  <td data-label="On orders" class="num">{{ x.committedQuantity | number: '1.0-3' }}</td>
+                  <td data-label="Left to order" class="num"><strong [class.late]="x.remainingQuantity > 0">{{ x.remainingQuantity | number: '1.0-3' }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (orders().length === 0) {
+        <p class="muted">No order has been placed yet.</p>
+      } @else {
+        <div class="table-wrap section">
+          <table class="data stack">
+            <thead><tr><th>Order</th><th>Supplier</th><th>Expected</th><th>Received</th><th class="num">Total</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (o of orders(); track o.id) {
+                <tr>
+                  <td data-label="Order"><a [routerLink]="[base(), 'purchasing', 'orders', o.id]">{{ o.poNumber }}</a></td>
+                  <td data-label="Supplier">{{ o.supplierName }}</td>
+                  <td data-label="Expected">
+                    @if (o.expectedDeliveryDate) { {{ o.expectedDeliveryDate | date: 'dd MMM yyyy' }} } @else { <span class="muted">–</span> }
+                    @if (o.isOverdue) { <small class="late block">⚠ Overdue</small> }
+                  </td>
+                  <td data-label="Received">{{ o.fullyReceivedLines }} of {{ o.lineCount }} lines</td>
+                  <td data-label="Total" class="num">@if (o.pricesHidden) { <span class="muted">–</span> } @else { {{ o.grandTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }} }</td>
+                  <td data-label="Status"><app-purchasing-badge kind="order" [value]="o.status" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+}
+
+<app-confirm-dialog />

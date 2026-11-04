@@ -1,0 +1,123 @@
+<div class="page-head">
+  <div>
+    <h1>Inventory</h1>
+    @if (loaded()) {
+      <p class="muted sub">{{ total() }} {{ total() === 1 ? 'movement' : 'movements' }}{{ hasFilters() ? ' found' : '' }}</p>
+    }
+  </div>
+  @if (canMove()) {
+    <a class="btn primary" [routerLink]="[base(), 'inventory', 'movements', 'new']">+ New movement</a>
+  }
+</div>
+
+<app-inventory-tabs />
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Material, code or reference" [value]="searchText()" (input)="onSearch($event)" />
+    </div>
+    <div class="field">
+      <label for="type">Type</label>
+      <select id="type" (change)="onType($event)">
+        <option value="" [selected]="!query().type">All types</option>
+        @for (t of types; track t) { <option [value]="t" [selected]="query().type === t">{{ typeLabel(t) }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="location">Store</label>
+      <select id="location" (change)="onLocation($event)">
+        <option value="" [selected]="!query().locationId">All stores</option>
+        @for (l of locations(); track l.id) { <option [value]="l.id" [selected]="query().locationId === l.id">{{ l.name }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="from">From</label>
+      <input id="from" type="date" [value]="query().from" (change)="onFrom($event)" />
+    </div>
+    <div class="field">
+      <label for="to">To</label>
+      <input id="to" type="date" [value]="query().to" (change)="onTo($event)" />
+    </div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="onSort($event)">
+        @for (o of sortOptions; track o.value) { <option [value]="o.value" [selected]="query().sort === o.value">{{ o.text }}</option> }
+      </select>
+    </div>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button> }
+  </div>
+
+  @if (query().materialId) {
+    <p class="note">Showing one material only. <button type="button" class="link-btn" (click)="clearMaterial()">Show all materials</button></p>
+  }
+
+  @if (reversing(); as r) {
+    <div class="decision" role="group" aria-label="Reverse a movement">
+      <strong>Reverse the {{ typeLabel(r.movementType).toLowerCase() }} of {{ r.quantity | number: '1.0-3' }} {{ r.unitCode }} of {{ r.materialName }}?</strong>
+      <p class="hint">A new reversal entry is added and the stock goes back. The original stays in the ledger. A reversal is refused if it would make a store negative.</p>
+      <div class="field">
+        <label for="reason">Reason (required)</label>
+        <textarea id="reason" rows="2" maxlength="500" [value]="reason()" (input)="onReason($event)"></textarea>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn danger" [disabled]="busy()" (click)="confirmReverse()">{{ busy() ? 'Reversing…' : 'Confirm reversal' }}</button>
+        <button type="button" class="btn" (click)="reversing.set(null)">Cancel</button>
+      </div>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="retry()">Try again</button></div>
+  } @else if (!loaded()) {
+    <p class="state" role="status">Loading movements…</p>
+  } @else if (items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No movements match your search or filters.</p>
+        <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+      } @else {
+        <p>No stock has moved yet.</p>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="loading()">
+      <table class="data stack">
+        <thead>
+          <tr><th>Date</th><th>Material</th><th>Type</th><th class="num">Quantity</th><th>From → To</th><th>Project</th><th>Details</th><th>By</th><th><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          @for (m of items(); track m.id) {
+            <tr [class.reversed]="m.isReversed">
+              <td data-label="Date">{{ m.transactionDate | date: 'dd MMM yyyy' }}</td>
+              <td data-label="Material">
+                <a [routerLink]="[base(), 'inventory', 'materials', m.materialId]">{{ m.materialName }}</a>
+                <small class="muted block">{{ m.materialCode }}</small>
+              </td>
+              <td data-label="Type"><app-movement-badge [type]="m.movementType" /></td>
+              <td data-label="Quantity" class="num"><strong>{{ m.quantity | number: '1.0-3' }}</strong> {{ m.unitCode }}</td>
+              <td data-label="From → To" class="wrap">{{ m.sourceLocationName || '–' }} → {{ m.destinationLocationName || '–' }}</td>
+              <td data-label="Project">{{ m.projectCode || '–' }}</td>
+              <td data-label="Details" class="wrap">
+                @if (m.reference) { <span class="block">{{ m.reference }}</span> }
+                @if (m.reason) { <small class="muted block">{{ m.reason }}</small> }
+                @if (m.movementType === 'StockCount' && m.systemQuantity !== null) {
+                  <small class="muted block">System {{ m.systemQuantity | number: '1.0-3' }}, counted {{ m.countedQuantity | number: '1.0-3' }}</small>
+                }
+                @if (m.isReversed) { <span class="pill off">↺ Reversed</span> }
+                @if (m.reversesMovementId) { <span class="pill">Reverses #{{ m.reversesMovementId }}</span> }
+                @if (!m.reference && !m.reason && !m.isReversed && !m.reversesMovementId) { <span class="muted">–</span> }
+              </td>
+              <td data-label="By">{{ m.postedByName || '–' }}</td>
+              <td data-label="Actions">
+                @if (m.canReverse) { <button type="button" class="link-btn" [disabled]="busy()" (click)="startReverse(m)">Reverse</button> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="query().page" [pageSize]="pageSize" [total]="total()" (pageChange)="goPage($event)" />
+  }
+</section>

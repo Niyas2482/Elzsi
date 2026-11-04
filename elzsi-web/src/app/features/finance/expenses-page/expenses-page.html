@@ -1,0 +1,101 @@
+<div class="page-head">
+  <div>
+    <h1>Finance</h1>
+    @if (list.loaded()) { <p class="muted sub">{{ list.total() }} {{ list.total() === 1 ? 'expense' : 'expenses' }}{{ hasFilters() ? ' found' : '' }}</p> }
+  </div>
+  <div class="head-actions">
+    @if (canApprove() && waiting() !== null && !list.query().awaiting) {
+      <button type="button" class="btn" (click)="showWaiting()">Waiting for my approval ({{ waiting() }})</button>
+    }
+    @if (canCreate()) { <a class="btn primary" [routerLink]="[base(), 'finance', 'expenses', 'new']">+ New expense</a> }
+  </div>
+</div>
+
+<app-finance-tabs />
+
+@if (mine(); as m) {
+  @if (m.isAdmin) { <div class="note ok" role="status">✔ You can approve expenses of any amount. Nobody can approve their own expense.</div> }
+  @else if (canApprove() && m.limit !== null) { <div class="note ok" role="status">✔ You can approve expenses up to <strong>{{ m.limit | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong> each.</div> }
+  @else if (canApprove()) { <div class="note" role="status">You have approval rights but no approval limit yet. Ask an admin to set one before you can approve.</div> }
+}
+@if (list.query().awaiting) {
+  <div class="note" role="status">Showing only expenses waiting for <strong>your</strong> decision (not your own, and inside your limit).
+    <button type="button" class="link-btn" (click)="list.clear(['awaitingMe'])">Show all expenses</button></div>
+}
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Number, description, vendor or reference" [value]="list.searchText()" (input)="list.onSearch($event)" />
+    </div>
+    <div class="field">
+      <label for="project">Project</label>
+      <select id="project" (change)="list.setFilter('projectId', $event)">
+        <option value="" [selected]="!list.query().projectId">All projects</option>
+        @for (p of projects(); track p.id) { <option [value]="p.id" [selected]="list.query().projectId === p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="category">Category</label>
+      <select id="category" (change)="list.setFilter('categoryId', $event)">
+        <option value="" [selected]="!list.query().categoryId">All categories</option>
+        @for (c of categories(); track c.id) { <option [value]="c.id" [selected]="list.query().categoryId === c.id">{{ c.name }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" (change)="list.setFilter('status', $event)">
+        <option value="" [selected]="!list.query().status">All statuses</option>
+        @for (s of statuses; track s) { <option [value]="s" [selected]="list.query().status === s">{{ statusLabel(s) }}</option> }
+      </select>
+    </div>
+    <div class="field"><label for="from">From</label><input id="from" type="date" [value]="list.query().from" (change)="onFrom($event)" /></div>
+    <div class="field"><label for="to">To</label><input id="to" type="date" [value]="list.query().to" (change)="onTo($event)" /></div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="list.setFilter('sort', $event)">
+        @for (o of sortOptions; track o.value) { <option [value]="o.value" [selected]="list.query().sort === o.value">{{ o.text }}</option> }
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" [checked]="list.query().mine" (change)="list.setFlag('mine', $event)" /> My expenses only</label>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="list.clear(['search', 'projectId', 'categoryId', 'status', 'mine', 'awaitingMe', 'from', 'to'])">Clear filters</button> }
+  </div>
+
+  @if (list.error()) {
+    <div class="alert" role="alert">{{ list.error() }} <button type="button" class="link-btn" (click)="list.retry()">Try again</button></div>
+  } @else if (!list.loaded()) {
+    <p class="state" role="status">Loading expenses…</p>
+  } @else if (list.items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No expenses match your search or filters.</p>
+        <button type="button" class="btn" (click)="list.clear(['search', 'projectId', 'categoryId', 'status', 'mine', 'awaitingMe', 'from', 'to'])">Clear filters</button>
+      } @else if (canCreate()) {
+        <p>No expenses yet.</p>
+        <a class="btn primary" [routerLink]="[base(), 'finance', 'expenses', 'new']">Record the first expense</a>
+      } @else { <p>No expenses have been recorded yet.</p> }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="list.loading()">
+      <table class="data stack">
+        <thead><tr><th>Expense</th><th>Date</th><th>Project</th><th>Category</th><th>Description</th><th class="num">Amount</th><th>Status</th><th>By</th></tr></thead>
+        <tbody>
+          @for (e of list.items(); track e.id) {
+            <tr>
+              <td data-label="Expense"><a [routerLink]="[base(), 'finance', 'expenses', e.id]">{{ e.expenseNumber }}</a></td>
+              <td data-label="Date">{{ e.expenseDate | date: 'dd MMM yyyy' }}</td>
+              <td data-label="Project">{{ e.projectCode }}</td>
+              <td data-label="Category">{{ e.categoryName }}</td>
+              <td data-label="Description" class="wrap">{{ e.description }}@if (e.budgetOverridden) { <span class="flag block">⚠ Approved over budget</span> }</td>
+              <td data-label="Amount" class="num"><strong>{{ e.amount | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong></td>
+              <td data-label="Status"><app-finance-badge [status]="e.status" /></td>
+              <td data-label="By">{{ e.createdByName || '–' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="list.query().page" [pageSize]="20" [total]="list.total()" (pageChange)="list.goPage($event)" />
+  }
+</section>

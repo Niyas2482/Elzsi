@@ -1,0 +1,53 @@
+<div class="shell">
+  <a class="skip" href="#main" (click)="$event.preventDefault(); focusMain()">Skip to content</a>
+
+  <div class="backdrop" [class.show]="menuOpen()" (click)="closeMenu()"></div>
+
+  <aside class="sidebar" id="sidebar" [class.open]="menuOpen()">
+    <div class="brand">
+      <span class="logo">ELZSI</span>
+      <span class="panel">{{ panelLabel() }}</span>
+      <button type="button" class="close" aria-label="Close menu" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path [attr.d]="icons.close" /></svg>
+      </button>
+    </div>
+
+    <nav aria-label="Main">
+      @for (item of nav(); track item.path) {
+        <a class="link" [routerLink]="item.path" routerLinkActive="active" (click)="closeMenu()">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" [attr.d]="item.icon" /></svg>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="who">
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+        <span class="text">
+          <strong>{{ auth.user()?.fullName }}</strong>
+          <small>{{ auth.user()?.email }}</small>
+        </span>
+      </div>
+      <button type="button" class="signout" (click)="auth.logout()">Sign out</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button #menuBtn type="button" class="menu-btn" aria-label="Open menu" aria-controls="sidebar"
+              [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path [attr.d]="icons.menu" /></svg>
+      </button>
+      <span class="org">{{ auth.user()?.organizationName }}</span>
+      <span class="user-chip">
+        <span class="name">{{ auth.user()?.fullName }}</span>
+        <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+      </span>
+    </header>
+
+    <main class="content" id="main" tabindex="-1" #mainEl>
+      <router-outlet />
+    </main>
+  </div>
+</div>

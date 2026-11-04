@@ -1,0 +1,16 @@
+.sub { margin: 4px 0 0; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 18px; }
+.toolbar .field { flex: 0 1 190px; }
+.toolbar .search { flex: 1 1 260px; }
+.clear { margin-bottom: 12px; }
+
+.state { text-align: center; padding: 36px 0; color: var(--muted); }
+.state .btn { margin-top: 8px; }
+.dim { opacity: 0.55; transition: opacity 0.15s; }
+
+@media (max-width: 760px) {
+  .toolbar { gap: 12px; }
+  .toolbar .field { flex: 1 1 calc(50% - 6px); }
+  .toolbar .search { flex: 1 1 100%; }
+}

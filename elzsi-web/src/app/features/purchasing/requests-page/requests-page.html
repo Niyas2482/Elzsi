@@ -1,0 +1,77 @@
+<div class="page-head">
+  <div>
+    <h1>Purchasing</h1>
+    @if (list.loaded()) { <p class="muted sub">{{ list.total() }} {{ list.total() === 1 ? 'request' : 'requests' }}{{ hasFilters() ? ' found' : '' }}</p> }
+  </div>
+  @if (canCreate()) { <a class="btn primary" [routerLink]="[base(), 'purchasing', 'requests', 'new']">+ New request</a> }
+</div>
+
+<app-purchasing-tabs />
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Number, project, material or notes" [value]="list.searchText()" (input)="list.onSearch($event)" />
+    </div>
+    <div class="field">
+      <label for="project">Project</label>
+      <select id="project" (change)="list.setFilter('projectId', $event)">
+        <option value="" [selected]="!list.query().projectId">All projects</option>
+        @for (p of projects(); track p.id) { <option [value]="p.id" [selected]="list.query().projectId === p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" (change)="list.setFilter('status', $event)">
+        <option value="" [selected]="!list.query().status">All statuses</option>
+        @for (s of statuses; track s) { <option [value]="s" [selected]="list.query().status === s">{{ statusLabel(s) }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="list.setFilter('sort', $event)">
+        @for (o of sortOptions; track o.value) { <option [value]="o.value" [selected]="list.query().sort === o.value">{{ o.text }}</option> }
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" [checked]="list.query().mine" (change)="list.setFlag('mine', $event)" /> My requests only</label>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="list.clear(['search', 'projectId', 'status', 'mine'])">Clear filters</button> }
+  </div>
+
+  @if (list.error()) {
+    <div class="alert" role="alert">{{ list.error() }} <button type="button" class="link-btn" (click)="list.retry()">Try again</button></div>
+  } @else if (!list.loaded()) {
+    <p class="state" role="status">Loading requests…</p>
+  } @else if (list.items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No requests match your search or filters.</p>
+        <button type="button" class="btn" (click)="list.clear(['search', 'projectId', 'status', 'mine'])">Clear filters</button>
+      } @else if (canCreate()) {
+        <p>No purchase requests yet.</p>
+        <a class="btn primary" [routerLink]="[base(), 'purchasing', 'requests', 'new']">Write the first request</a>
+      } @else { <p>No purchase requests have been written yet.</p> }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="list.loading()">
+      <table class="data stack">
+        <thead><tr><th>Request</th><th>Project</th><th>Required by</th><th>Priority</th><th class="num">Lines</th><th class="num">Quotes</th><th>Status</th><th>By</th></tr></thead>
+        <tbody>
+          @for (r of list.items(); track r.id) {
+            <tr>
+              <td data-label="Request"><a [routerLink]="[base(), 'purchasing', 'requests', r.id]">{{ r.prNumber }}</a></td>
+              <td data-label="Project">{{ r.projectCode }}</td>
+              <td data-label="Required by">{{ r.requiredByDate | date: 'dd MMM yyyy' }}</td>
+              <td data-label="Priority"><app-purchasing-badge kind="priority" [value]="r.priority" /></td>
+              <td data-label="Lines" class="num">{{ r.lineCount }}</td>
+              <td data-label="Quotes" class="num">{{ r.quotationCount }}</td>
+              <td data-label="Status"><app-purchasing-badge kind="request" [value]="r.status" /></td>
+              <td data-label="By">{{ r.createdByName || '–' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="list.query().page" [pageSize]="20" [total]="list.total()" (pageChange)="list.goPage($event)" />
+  }
+</section>

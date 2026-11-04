@@ -1,0 +1,121 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to order' : 'Back to request' }}</a>
+<div class="page-head">
+  <h1>{{ isEdit() ? 'Edit purchase order' : 'New purchase order' }}</h1>
+  @if (order(); as o) { <span class="muted">{{ o.poNumber }}</span> }
+  @else if (request(); as r) { <span class="muted">{{ r.prNumber }} · {{ r.projectCode }}</span> }
+</div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" (submit)="$event.preventDefault()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload what is left</button> }
+      </div>
+    }
+    @if (blocked(); as b) { <div class="note">{{ b }}</div> }
+    @if (!isEdit()) { <p class="hint intro">The order starts as a <strong>draft</strong>. An admin approves it before goods can be received.</p> }
+
+    <div class="grid2">
+      @if (!isEdit()) {
+        <div class="field span2">
+          <label for="quotation">Take the prices from a quotation (optional)</label>
+          <select id="quotation" (change)="onQuotation($event)">
+            <option value="0" [selected]="!quotationId()">No quotation: I type the prices</option>
+            @for (q of quotations(); track q.id) {
+              <option [value]="q.id" [disabled]="q.isExpired" [selected]="quotationId() === q.id">
+                {{ q.supplierName }} · {{ q.quotationNumber }}{{ q.status === 'Selected' ? ' ★ selected' : '' }}{{ q.coversAllLines ? '' : ' (partial)' }}{{ q.isExpired ? ' (expired)' : '' }}
+              </option>
+            }
+          </select>
+          <small class="hint">With a quotation, the supplier and the prices are fixed. Lines it does not cover cannot be ordered from it.</small>
+        </div>
+
+        <div class="field">
+          <label for="supplier">Supplier</label>
+          <select id="supplier" [disabled]="quotationId() > 0" (change)="onSupplier($event)" [attr.aria-invalid]="submitted() && problems().supplier ? true : null">
+            <option value="0" [selected]="!supplierId()">Select supplier</option>
+            @for (s of suppliers(); track s.id) { <option [value]="s.id" [selected]="supplierId() === s.id">{{ s.name }}</option> }
+          </select>
+          @if (submitted() && problems().supplier; as m) { <small class="err">{{ m }}</small> }
+        </div>
+      } @else {
+        <div class="field">
+          <label>Supplier</label>
+          <p class="fixed">{{ order()!.supplierName }}</p>
+          <small class="hint">The supplier cannot be changed on an existing order.</small>
+        </div>
+      }
+
+      <div class="field">
+        <label for="expected">Expected delivery (optional)</label>
+        <input id="expected" type="date" [min]="today" [value]="expected()" (change)="onExpected($event)" [attr.aria-invalid]="submitted() && problems().expected ? true : null" />
+        @if (submitted() && problems().expected; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="terms">Payment terms (days)</label>
+        <input id="terms" type="number" min="0" max="365" step="1" inputmode="numeric" [value]="terms() ?? ''" (input)="onTerms($event)" [attr.aria-invalid]="submitted() && problems().terms ? true : null" />
+        @if (submitted() && problems().terms; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field span2">
+        <label for="notes">Notes (optional)</label>
+        <input id="notes" type="text" maxlength="1000" [value]="notes()" (input)="onNotes($event)" />
+      </div>
+    </div>
+
+    <h2 class="card-title section">Lines</h2>
+    <p class="hint">Tick the lines to order and enter the quantity. "Left" is what is still free on the request after other orders. {{ quotationId() ? 'Prices come from the quotation.' : 'Enter the price per unit before GST.' }}</p>
+    @if (submitted() && problems().list; as m) { <p class="err">{{ m }}</p> }
+
+    <table class="editor">
+      <thead><tr><th></th><th>Material</th><th>Requested / left</th><th>Quantity</th><th>Price per unit (₹)</th><th>GST %</th><th>Line total</th></tr></thead>
+      <tbody>
+        @for (r of rows(); track r.lineId; let i = $index) {
+          <tr [class.off]="!r.include">
+            <td class="chk"><input type="checkbox" [checked]="r.include" [disabled]="!canInclude(r)" (change)="onInclude(i, $event)" [attr.aria-label]="'Order ' + r.name" /></td>
+            <td data-label="Material">
+              {{ r.name }}<span class="hint block">{{ r.code }}</span>
+              @if (r.max <= 0) { <span class="hint block">Nothing left to order</span> }
+              @else if (quotationId() && !r.quoted) { <span class="hint block">Not in this quotation</span> }
+            </td>
+            <td data-label="Requested / left">{{ r.requested }} / <strong>{{ r.max }}</strong> {{ r.unit }}</td>
+            <td data-label="Quantity">
+              <input type="number" min="0" step="any" inputmode="decimal" [disabled]="!r.include" [value]="r.qty ?? ''" (input)="onQty(i, $event)" [attr.aria-label]="'Quantity of ' + r.name" />
+              @if (r.include && submitted() && problems().rows[i]?.['qty']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="Price per unit (₹)">
+              <input type="number" min="0" step="any" inputmode="decimal" [disabled]="!r.include || r.quoted" [value]="r.price ?? ''" (input)="onPrice(i, $event)" [attr.aria-label]="'Price of ' + r.name" />
+              @if (r.include && submitted() && problems().rows[i]?.['price']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="GST %">
+              <input type="number" min="0" max="100" step="any" inputmode="decimal" [disabled]="!r.include || r.quoted" [value]="r.tax ?? ''" (input)="onTax(i, $event)" [attr.aria-label]="'GST of ' + r.name" />
+              @if (r.include && submitted() && problems().rows[i]?.['tax']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="Line total">
+              @if (calc(r); as c) { <strong>{{ c.total | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong> } @else { <span class="muted">–</span> }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <div class="sumbar">
+      <span>{{ totals().count }} of {{ rows().length }} lines</span>
+      <span>Before GST {{ totals().sub | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</span>
+      <span>GST {{ totals().tax | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</span>
+      <span>Total {{ totals().total | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</span>
+    </div>
+    <p class="hint">The server calculates the final amounts, rounding each line to 2 decimals.</p>
+
+    <div class="actions-row">
+      <button type="button" class="btn primary" [disabled]="saving() || !!blocked()" (click)="save()">{{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create order' }}</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

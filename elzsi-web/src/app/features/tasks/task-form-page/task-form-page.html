@@ -1,0 +1,109 @@
+<a class="back" [routerLink]="backLink()">← Back</a>
+<div class="page-head">
+  <div>
+    <h1>{{ heading() }}</h1>
+    @if (parent(); as p) { <p class="muted sub">Part of: {{ p.title }}</p> }
+  </div>
+</div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+      </div>
+    }
+    @if (readOnly()) {
+      <div class="note">You cannot edit this task. It may be completed, or its main task may be under review.</div>
+    }
+
+    <fieldset [disabled]="readOnly()">
+      <div class="grid2">
+        <div class="field span2">
+          <label for="title">Title</label>
+          <input id="title" formControlName="title" maxlength="200" autocomplete="off"
+                 [attr.aria-invalid]="err('title') ? true : null" />
+          @if (err('title'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="projectId">Project</label>
+          <select id="projectId" formControlName="projectId" (change)="onProjectChange()"
+                  [attr.aria-invalid]="err('projectId') ? true : null">
+            <option [ngValue]="0">Select project</option>
+            @for (p of projects(); track p.id) { <option [ngValue]="p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+          </select>
+          @if (err('projectId'); as m) { <small class="err">{{ m }}</small> }
+          @else if (isEdit() || isSub()) { <small class="hint">The project cannot be changed.</small> }
+        </div>
+
+        <div class="field">
+          <label for="priority">Priority</label>
+          <select id="priority" formControlName="priority">
+            @for (p of priorities; track p) { <option [value]="p">{{ priorityLabel(p) }}</option> }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="startDate">Start date (optional)</label>
+          <input id="startDate" type="date" formControlName="startDate" />
+        </div>
+
+        <div class="field">
+          <label for="dueDate">Due date</label>
+          <input id="dueDate" type="date" formControlName="dueDate"
+                 [attr.max]="isSub() ? parentDue() : null" [attr.aria-invalid]="err('dueDate') ? true : null" />
+          @if (err('dueDate'); as m) { <small class="err">{{ m }}</small> }
+          @else if (isSub() && parentDue()) { <small class="hint">On or before {{ parentDueText() }}, the main task's due date.</small> }
+        </div>
+
+        <div class="field span2">
+          <label for="assignee">{{ isSub() ? 'Assign to (worker or employee)' : 'Assign to manager' }}</label>
+          <select id="assignee" formControlName="assignee" [attr.aria-invalid]="err('assignee') ? true : null">
+            @if (isSub()) {
+              <option value="">Not assigned yet</option>
+              @if (options().workers.length > 0) {
+                <optgroup label="Workers">
+                  @for (w of options().workers; track w.id) { <option [value]="'W:' + w.id">{{ w.name }} · {{ w.detail }}</option> }
+                </optgroup>
+              }
+              @if (options().employees.length > 0) {
+                <optgroup label="Employees">
+                  @for (u of options().employees; track u.id) { <option [value]="'U:' + u.id">{{ u.name }}{{ u.detail ? ' · ' + u.detail : '' }}</option> }
+                </optgroup>
+              }
+            } @else {
+              <option value="">Select manager</option>
+              @for (m of options().managers; track m.id) { <option [value]="'U:' + m.id">{{ m.name }}</option> }
+            }
+          </select>
+          @if (err('assignee'); as m) { <small class="err">{{ m }}</small> }
+          @else if (isSub() && options().workers.length === 0 && options().employees.length === 0) {
+            <small class="hint">No workers are on this project yet. Assign workers to the project first (Workers → Projects tab).</small>
+          } @else if (!isSub() && form.controls.projectId.value === 0) {
+            <small class="hint">Choose a project first to see its managers.</small>
+          }
+        </div>
+
+        <div class="field span2">
+          <label for="description">Description (optional)</label>
+          <textarea id="description" rows="4" formControlName="description" maxlength="2000"
+                    [attr.aria-invalid]="err('description') ? true : null"></textarea>
+          <small class="hint">{{ form.controls.description.value.length }} / 2000</small>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="btn primary" [disabled]="saving() || readOnly()">
+        {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create task' }}
+      </button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

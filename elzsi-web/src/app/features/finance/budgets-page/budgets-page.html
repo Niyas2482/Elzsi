@@ -1,0 +1,119 @@
+<div class="page-head">
+  <div>
+    <h1>Finance</h1>
+    @if (summary(); as s) { <p class="muted sub">{{ s.projectCode }} · {{ s.projectName }}</p> }
+  </div>
+</div>
+
+<app-finance-tabs />
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="project">Project</label>
+      <select id="project" (change)="onProject($event)">
+        <option value="" [selected]="!projectId()">Select project</option>
+        @for (p of projects(); track p.id) { <option [value]="p.id" [selected]="projectId() === p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+      </select>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  } @else if (!projectId()) {
+    <p class="state">Choose a project to see its budget.</p>
+  } @else if (loading() && !summary()) {
+    <p class="state" role="status">Loading budget…</p>
+  } @else if (summary(); as s) {
+    @if (s.projectCompleted) { <div class="note">This project is completed, so its budget can no longer be changed.</div> }
+
+    <section class="stats" aria-label="Project budget">
+      <div class="stat"><strong>{{ s.approvedBudget | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong><span>Approved project budget</span></div>
+      <div class="stat"><strong>{{ s.allocated | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong><span>Shared between categories</span></div>
+      <div class="stat" [class.warn]="s.unallocated < 0"><strong>{{ s.unallocated | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong><span>Not yet shared</span></div>
+      <div class="stat"><strong>{{ s.totalApproved | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong><span>Approved spend ({{ s.percentUsed }}%)</span></div>
+      <div class="stat"><strong>{{ s.totalPending | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong><span>Waiting for approval</span></div>
+    </section>
+
+    @if (editing(); as row) {
+      <div class="decision" role="group" aria-label="Set the budget">
+        <strong>{{ row.hasBudget ? 'Change' : 'Set' }} the budget of {{ row.categoryName }}</strong>
+        <p class="hint">Approved so far: {{ row.approved | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}. The category budgets together cannot be more than the approved project budget.</p>
+        <div class="grid2">
+          <div class="field">
+            <label for="amount">Budget (₹)</label>
+            <input id="amount" type="number" min="0" step="0.01" inputmode="decimal" [value]="amount() ?? ''" (input)="onAmount($event)" />
+          </div>
+          <div class="field">
+            <label for="reason">{{ row.hasBudget ? 'Reason for the change (required)' : 'Note (optional)' }}</label>
+            <input id="reason" type="text" maxlength="500" autocomplete="off" [value]="reason()" (input)="onReason($event)" />
+          </div>
+        </div>
+        @if (editProblem(); as m) { <small class="err">{{ m }}</small> }
+        @if (panelError(); as m) { <div class="alert" role="alert">{{ m }}</div> }
+        <div class="inline-form">
+          <button type="button" class="btn primary" [disabled]="busy() || !!editProblem()" (click)="saveBudget()">{{ busy() ? 'Saving…' : 'Save budget' }}</button>
+          <button type="button" class="btn" (click)="editing.set(null)">Cancel</button>
+        </div>
+      </div>
+    }
+
+    <div class="table-wrap" [class.dim]="loading()">
+      <table class="data stack">
+        <thead><tr><th>Category</th><th class="num">Budget</th><th class="num">Approved</th><th class="num">Waiting</th><th class="num">Remaining</th><th>Used</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          @for (c of s.categories; track c.categoryId) {
+            <tr>
+              <td data-label="Category">{{ c.categoryName }}@if (!c.categoryActive) { <small class="muted block">Switched off</small> }</td>
+              <td data-label="Budget" class="num">@if (c.hasBudget) { {{ c.budget | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }} } @else { <span class="muted">Not set</span> }</td>
+              <td data-label="Approved" class="num">{{ c.approved | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</td>
+              <td data-label="Waiting" class="num">{{ c.pending | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</td>
+              <td data-label="Remaining" class="num">
+                @if (c.hasBudget) {
+                  <strong [class.late]="c.remaining < 0">{{ c.remaining | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong>
+                  @if (c.remaining < 0) { <small class="late block">⚠ Over budget</small> }
+                } @else { <span class="muted">–</span> }
+              </td>
+              <td data-label="Used">@if (c.hasBudget) { <app-progress-bar [value]="capped(c.percentUsed)" /><small class="muted block">{{ c.percentUsed }}%</small> } @else { <span class="muted">–</span> }</td>
+              <td data-label="Actions">
+                @if (s.canEdit && (c.categoryActive || c.hasBudget)) {
+                  <button type="button" class="link-btn" [disabled]="busy()" (click)="startEdit(c)">{{ c.hasBudget ? 'Change' : 'Set budget' }}</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="actions-row">
+      <a class="btn" [routerLink]="[base(), 'finance', 'expenses']" [queryParams]="{ projectId: s.projectId }">View expenses of this project</a>
+      <button type="button" class="btn" (click)="toggleRevisions()">{{ showRevisions() ? 'Hide budget history' : 'Show budget history' }}</button>
+    </div>
+
+    @if (showRevisions()) {
+      <h2 class="card-title section">Budget history</h2>
+      @if (revisions().length === 0) {
+        <p class="muted">No changes yet.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="data stack">
+            <thead><tr><th>When</th><th>Category</th><th class="num">From</th><th class="num">To</th><th>Reason</th><th>By</th></tr></thead>
+            <tbody>
+              @for (r of revisions(); track r.id) {
+                <tr>
+                  <td data-label="When">{{ r.changedAt | date: 'dd MMM yyyy, hh:mm a' }}</td>
+                  <td data-label="Category">{{ r.categoryName }}</td>
+                  <td data-label="From" class="num">{{ r.oldAmount | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</td>
+                  <td data-label="To" class="num"><strong>{{ r.newAmount | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong></td>
+                  <td data-label="Reason" class="wrap">{{ r.reason }}</td>
+                  <td data-label="By">{{ r.changedByName || '–' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>

@@ -1,0 +1,50 @@
+.login { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 1.05fr 1fr; }
+
+/* ---------- brand side ---------- */
+.brand-panel {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 8px;
+  padding: 48px; color: var(--white);
+  background: linear-gradient(160deg, var(--navy) 0%, var(--navy-soft) 100%);
+}
+.brand-panel::after {
+  content: ''; position: absolute; right: -120px; bottom: -120px; width: 420px; height: 420px;
+  border-radius: 50%; background: var(--orange); opacity: 0.14;
+}
+.logo { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: 9px; }
+.tagline { margin: 0; color: var(--orange); font-weight: 700; letter-spacing: 0.5px; }
+.points { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 12px; color: #d5dbe6; max-width: 420px; position: relative; z-index: 1; }
+.points li::before { content: '✔'; margin-right: 10px; color: var(--orange); }
+
+/* ---------- form side ---------- */
+.form-panel { display: grid; place-items: center; padding: 24px; }
+.login-card {
+  width: 100%; max-width: 420px; padding: 32px; background: var(--white);
+  border-radius: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 16px;
+}
+h1 { margin: 0; color: var(--navy); font-size: 26px; }
+.sub { margin: -8px 0 0; color: var(--muted); }
+.alert { margin: 0; }
+
+.pw { position: relative; }
+.pw input { padding-right: 76px; }
+.toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--navy); font-weight: 700; font-size: 14px;
+}
+.toggle:hover { background: var(--bg); }
+
+.submit { width: 100%; margin-top: 4px; }
+.other { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+.other a { font-weight: 700; }
+
+/* ---------- phones and small tablets ---------- */
+@media (max-width: 860px) {
+  .login { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .brand-panel { padding: 28px 20px 40px; }
+  .brand-panel::after { width: 240px; height: 240px; right: -90px; bottom: -130px; }
+  .logo { font-size: 30px; letter-spacing: 6px; }
+  .points { display: none; }
+  .form-panel { align-items: start; padding: 0 16px 32px; }
+  .login-card { margin-top: -22px; padding: 24px 20px; position: relative; z-index: 1; }
+}

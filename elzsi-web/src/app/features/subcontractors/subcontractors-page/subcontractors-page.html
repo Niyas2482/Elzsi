@@ -1,0 +1,76 @@
+<div class="page-head">
+  <div>
+    <h1>Subcontractors</h1>
+    @if (loaded()) {
+      <p class="muted sub">{{ total() }} {{ total() === 1 ? 'company' : 'companies' }}{{ hasFilters() ? ' found' : '' }}</p>
+    }
+  </div>
+  @if (canCreate()) {
+    <a class="btn primary" [routerLink]="[base(), 'subcontractors', 'new']">+ New subcontractor</a>
+  }
+</div>
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Name, contact, phone or GST"
+             [value]="searchText()" (input)="onSearch($event)" />
+    </div>
+    <div class="field">
+      <label for="active">Show</label>
+      <select id="active" (change)="onActive($event)">
+        <option value="true" [selected]="query().active">Active companies</option>
+        <option value="false" [selected]="!query().active">Switched off</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="onSort($event)">
+        @for (o of sortOptions; track o.value) {
+          <option [value]="o.value" [selected]="query().sort === o.value">{{ o.text }}</option>
+        }
+      </select>
+    </div>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button> }
+  </div>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="retry()">Try again</button></div>
+  } @else if (!loaded()) {
+    <p class="state" role="status">Loading subcontractors…</p>
+  } @else if (items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No companies match your search or filters.</p>
+        <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+      } @else if (canCreate()) {
+        <p>No subcontractors yet.</p>
+        <a class="btn primary" [routerLink]="[base(), 'subcontractors', 'new']">Add the first one</a>
+      } @else {
+        <p>No subcontractors have been added yet.</p>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="loading()">
+      <table class="data stack">
+        <thead>
+          <tr><th>Company</th><th>Contact</th><th>Phone</th><th>GST</th><th class="num">Open contracts</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          @for (s of items(); track s.id) {
+            <tr>
+              <td data-label="Company"><a [routerLink]="[base(), 'subcontractors', s.id]">{{ s.name }}</a></td>
+              <td data-label="Contact">{{ s.contactPerson || '–' }}</td>
+              <td data-label="Phone">{{ s.phone || '–' }}</td>
+              <td data-label="GST">{{ s.gstNumber || '–' }}</td>
+              <td data-label="Open contracts" class="num">{{ s.openContracts }}</td>
+              <td data-label="Status"><span class="pill" [class.off]="!s.isActive">{{ s.isActive ? '✔ Active' : '✖ Switched off' }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="query().page" [pageSize]="pageSize" [total]="total()" (pageChange)="goPage($event)" />
+  }
+</section>

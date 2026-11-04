@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="Attendance sections">
+  <a [routerLink]="[base(), 'attendance']" routerLinkActive="active" [routerLinkActiveOptions]="dayOptions">Day sheet</a>
+  <a [routerLink]="[base(), 'attendance', 'records']" routerLinkActive="active">Records</a>
+  <a [routerLink]="[base(), 'attendance', 'summary']" routerLinkActive="active">Summary</a>
+</nav>

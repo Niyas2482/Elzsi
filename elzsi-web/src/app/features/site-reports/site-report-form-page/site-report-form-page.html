@@ -1,0 +1,98 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to report' : 'Back to reports' }}</a>
+<div class="page-head"><h1>{{ isEdit() ? 'Edit site report' : 'New site report' }}</h1></div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+      </div>
+    }
+    @if (report(); as r) {
+      @if (r.status === 'Returned' && r.reviewNote) {
+        <div class="note" role="status"><strong>Returned by {{ r.reviewedByName || 'the reviewer' }}:</strong> {{ r.reviewNote }}</div>
+      }
+    }
+    @if (readOnly()) {
+      <div class="note">This report can no longer be edited. Only the author can edit a draft or a returned report.</div>
+    }
+
+    <fieldset [disabled]="readOnly()">
+      <div class="grid2">
+        <div class="field">
+          <label for="projectId">Project</label>
+          <select id="projectId" formControlName="projectId" [attr.aria-invalid]="err('projectId') ? true : null">
+            <option [ngValue]="0">Select project</option>
+            @for (p of projects(); track p.id) { <option [ngValue]="p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+          </select>
+          @if (err('projectId'); as m) { <small class="err">{{ m }}</small> }
+          @else if (isEdit()) { <small class="hint">The project cannot be changed.</small> }
+        </div>
+
+        <div class="field">
+          <label for="reportDate">Report date</label>
+          <input id="reportDate" type="date" formControlName="reportDate" [max]="today" [attr.min]="minDate()"
+                 [attr.aria-invalid]="err('reportDate') ? true : null" />
+          @if (err('reportDate'); as m) { <small class="err">{{ m }}</small> }
+          @else if (!isAdmin() && !isEdit()) { <small class="hint">Today or the last 7 days.</small> }
+        </div>
+
+        <div class="field">
+          <label for="weather">Weather (optional)</label>
+          <select id="weather" formControlName="weatherCondition">
+            <option value="">Not recorded</option>
+            @for (w of weather; track w) { <option [value]="w">{{ w }}</option> }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="workforce">Workforce on site</label>
+          <div class="with-button">
+            <input id="workforce" type="number" min="0" step="1" inputmode="numeric" formControlName="workforceCount"
+                   [attr.aria-invalid]="err('workforceCount') ? true : null" />
+            <button type="button" class="btn" [disabled]="readOnly()" (click)="useAttendance()">Use attendance</button>
+          </div>
+          @if (err('workforceCount'); as m) { <small class="err">{{ m }}</small> }
+          @else if (suggestion(); as s) {
+            <small class="hint">{{ s.workersOnSite }} on site of {{ s.assignedWorkers }} assigned ({{ s.markedWorkers }} marked in attendance).</small>
+          } @else { <small class="hint">"Use attendance" fills this from the day sheet.</small> }
+        </div>
+
+        <div class="field span2">
+          <label for="work">Work completed</label>
+          <textarea id="work" rows="5" formControlName="workCompleted" maxlength="4000" [attr.aria-invalid]="err('workCompleted') ? true : null"></textarea>
+          @if (err('workCompleted'); as m) { <small class="err">{{ m }}</small> }
+          @else { <small class="hint">{{ form.controls.workCompleted.value.length }} / 4000</small> }
+        </div>
+
+        <div class="field span2">
+          <label for="delays">Delays (optional)</label>
+          <textarea id="delays" rows="2" formControlName="delays" maxlength="2000"></textarea>
+        </div>
+
+        <div class="field span2">
+          <label for="safety">Safety issues (optional)</label>
+          <textarea id="safety" rows="2" formControlName="safetyIssues" maxlength="2000"></textarea>
+        </div>
+
+        <div class="field span2">
+          <label for="next">Plan for tomorrow (optional)</label>
+          <textarea id="next" rows="2" formControlName="nextDayPlan" maxlength="2000"></textarea>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="button" class="btn" [disabled]="saving() || readOnly()" (click)="save(false)">
+        {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Save as draft' }}
+      </button>
+      <button type="button" class="btn primary" [disabled]="saving() || readOnly()" (click)="save(true)">Save and submit</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

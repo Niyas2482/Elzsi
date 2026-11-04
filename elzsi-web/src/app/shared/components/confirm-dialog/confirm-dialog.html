@@ -1,0 +1,12 @@
+<dialog #dlg aria-labelledby="cd-title">
+  <form method="dialog">
+    <h2 id="cd-title">{{ opts().title }}</h2>
+    <p>{{ opts().message }}</p>
+    <div class="actions">
+      <button type="submit" value="cancel" class="btn">Cancel</button>
+      <button type="submit" value="ok" class="btn" [class.primary]="!opts().danger" [class.danger]="!!opts().danger">
+        {{ opts().confirmLabel ?? 'Confirm' }}
+      </button>
+    </div>
+  </form>
+</dialog>

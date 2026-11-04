@@ -1,0 +1,9 @@
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.with-button { display: flex; gap: 8px; }
+.with-button input { flex: 1; min-width: 0; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+
+@media (max-width: 760px) {
+  .actions { flex-direction: column-reverse; }
+  .actions .btn { width: 100%; }
+}

@@ -1,0 +1,8 @@
+.intro { margin: 0 0 14px; }
+.fixed { margin: 0; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.actions { display: flex; gap: 12px; margin-top: 20px; }
+
+@media (max-width: 760px) {
+  .actions { flex-direction: column-reverse; }
+  .actions .btn { width: 100%; }
+}

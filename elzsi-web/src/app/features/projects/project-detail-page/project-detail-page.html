@@ -1,0 +1,113 @@
+@if (loading()) {
+  <p role="status">Loading project…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'projects']" [queryParams]="listState.params">Back to projects</a>
+} @else if (project(); as p) {
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a [routerLink]="[base(), 'projects']" [queryParams]="listState.params">Projects</a> / <span>{{ p.projectCode }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ p.projectName }}</h1>
+      <p class="muted sub">{{ p.projectCode }} · {{ p.clientName }}</p>
+    </div>
+    <div class="head-actions">
+      <app-status-badge [status]="p.status" />
+      @if (canEdit()) {
+        <a class="btn" [routerLink]="[base(), 'projects', p.id, 'edit']">Edit</a>
+      }
+    </div>
+  </div>
+
+  @if (canWrite() && nextStatuses().length > 0) {
+    <section class="card status-card" aria-label="Change status">
+      <strong>Change status</strong>
+      <span class="buttons">
+        @for (s of nextStatuses(); track s) {
+          <button type="button" class="btn" [disabled]="busy()" (click)="changeStatus(s)">Move to {{ label(s) }}</button>
+        }
+      </span>
+    </section>
+  }
+
+  <div class="tabs" role="tablist" aria-label="Project sections">
+    <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview"
+            [attr.aria-selected]="tab() === 'overview'" [class.active]="tab() === 'overview'"
+            (click)="tab.set('overview')">Overview</button>
+    <button type="button" role="tab" id="tab-members" aria-controls="panel-members"
+            [attr.aria-selected]="tab() === 'members'" [class.active]="tab() === 'members'"
+            (click)="tab.set('members')">Members ({{ members().length }})</button>
+  </div>
+
+  @if (tab() === 'overview') {
+    <section class="card" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+      <dl class="facts">
+        <div><dt>Client</dt><dd>{{ p.clientName }}</dd></div>
+        <div><dt>Project manager</dt><dd>{{ p.managerName }}</dd></div>
+        <div><dt>Category</dt><dd>{{ p.category }}</dd></div>
+        <div><dt>City</dt><dd>{{ p.city }}</dd></div>
+        <div><dt>Start date</dt><dd>{{ p.startDate | date: 'dd MMM yyyy' }}</dd></div>
+        <div><dt>End date</dt><dd>{{ p.endDate | date: 'dd MMM yyyy' }}</dd></div>
+        <div><dt>Approved budget</dt><dd>{{ p.approvedBudget | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</dd></div>
+        <div><dt>Created</dt><dd>{{ p.createdAt | date: 'dd MMM yyyy, hh:mm a' }}</dd></div>
+        <div class="wide"><dt>Site address</dt><dd>{{ p.siteAddress }}</dd></div>
+        <div class="wide"><dt>Description</dt><dd>{{ p.description || 'No description.' }}</dd></div>
+      </dl>
+    </section>
+  } @else {
+    <section class="card" role="tabpanel" id="panel-members" aria-labelledby="tab-members">
+      @if (membersError()) { <div class="alert" role="alert">{{ membersError() }}</div> }
+
+      @if (members().length === 0) {
+        <p class="muted">No members yet.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="data stack">
+            <thead>
+              <tr>
+                <th>Name</th><th>Email</th><th>Role on project</th><th>Added</th>
+                @if (canWrite()) { <th><span class="sr-only">Actions</span></th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of members(); track m.userId) {
+                <tr>
+                  <td data-label="Name">{{ m.fullName }}</td>
+                  <td data-label="Email">{{ m.email }}</td>
+                  <td data-label="Role">{{ m.isManager ? 'Project manager' : 'Member' }}</td>
+                  <td data-label="Added">{{ m.assignedAt | date: 'dd MMM yyyy' }}</td>
+                  @if (canWrite()) {
+                    <td data-label="Actions">
+                      @if (!m.isManager) {
+                        <button type="button" class="link-btn" [disabled]="busy()" (click)="removeMember(m)">Remove</button>
+                      } @else {
+                        <span class="muted">–</span>
+                      }
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (canAddMembers()) {
+        <div class="add">
+          <div class="field">
+            <label for="addUser">Add a member</label>
+            <select id="addUser" #pick>
+              <option value="0">Select a user</option>
+              @for (u of candidates(); track u.id) { <option [value]="u.id">{{ u.name }}</option> }
+            </select>
+          </div>
+          <button type="button" class="btn primary" [disabled]="busy()" (click)="addMember(pick)">Add member</button>
+        </div>
+      }
+    </section>
+  }
+}
+
+<app-confirm-dialog />

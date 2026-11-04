@@ -1,0 +1,69 @@
+@if (loading()) {
+  <p role="status">Loading receipt…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'purchasing', 'receipts']">Back to receipts</a>
+} @else if (receipt(); as r) {
+  <nav class="crumbs" aria-label="Breadcrumb"><a [routerLink]="[base(), 'purchasing', 'receipts']">Goods receipts</a> / <span>{{ r.grnNumber }}</span></nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ r.grnNumber }}</h1>
+      <p class="muted sub">
+        <a [routerLink]="[base(), 'purchasing', 'orders', r.purchaseOrderId]">{{ r.poNumber }}</a> · {{ r.supplierName }} ·
+        <a [routerLink]="[base(), 'projects', r.projectId]">{{ r.projectCode }} · {{ r.projectName }}</a>
+      </p>
+    </div>
+    <div class="head-actions">
+      <app-purchasing-badge kind="receipt" [value]="r.status" />
+      @if (canSeeStock()) { <a class="btn" [routerLink]="[base(), 'inventory', 'movements']" [queryParams]="{ search: r.grnNumber }">View stock entries</a> }
+      @if (r.canCancel) { <button type="button" class="btn danger" [disabled]="busy()" (click)="startCancel()">Cancel receipt</button> }
+    </div>
+  </div>
+
+  @if (r.status === 'Cancelled') {
+    <div class="note" role="status"><strong>Cancelled by {{ r.cancelledByName || '–' }} on {{ r.cancelledAt | date: 'dd MMM yyyy' }}:</strong> {{ r.cancelReason }}. The stock was taken back out of the store.</div>
+  }
+
+  @if (cancelling()) {
+    <div class="decision" role="group" aria-label="Cancel the receipt">
+      <strong>Cancel this receipt?</strong>
+      <p class="hint">The accepted goods are taken back out of the store and the order goes back to what it was. This is refused if the stock has already been used.</p>
+      <div class="field">
+        <label for="reason">Reason (required)</label>
+        <textarea id="reason" rows="2" maxlength="400" [value]="reason()" (input)="onReason($event)"></textarea>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn danger" [disabled]="busy()" (click)="confirmCancel()">{{ busy() ? 'Cancelling…' : 'Confirm cancellation' }}</button>
+        <button type="button" class="btn" (click)="cancelling.set(false)">Back</button>
+      </div>
+    </div>
+  }
+
+  <section class="card section">
+    <dl class="facts">
+      <div><dt>Receipt date</dt><dd>{{ r.receiptDate | date: 'dd MMM yyyy' }}</dd></div>
+      <div><dt>Store</dt><dd>{{ r.locationName }}</dd></div>
+      <div><dt>Delivery note</dt><dd>{{ r.deliveryNoteNumber || '–' }}</dd></div>
+      <div><dt>Received by</dt><dd>{{ r.receivedByName || '–' }} · {{ r.createdAt | date: 'dd MMM yyyy, hh:mm a' }}</dd></div>
+      @if (r.notes) { <div class="wide"><dt>Notes</dt><dd class="pre">{{ r.notes }}</dd></div> }
+    </dl>
+
+    <h2 class="card-title section">Lines ({{ r.lines.length }})</h2>
+    <div class="table-wrap">
+      <table class="data stack">
+        <thead><tr><th>Material</th><th class="num">Accepted into stock</th><th class="num">Rejected</th><th>Reason</th></tr></thead>
+        <tbody>
+          @for (l of r.lines; track l.id) {
+            <tr>
+              <td data-label="Material">{{ l.materialName }}<small class="muted block">{{ l.materialCode }}</small></td>
+              <td data-label="Accepted into stock" class="num"><strong>{{ l.acceptedQuantity | number: '1.0-3' }}</strong> {{ l.unitCode }}</td>
+              <td data-label="Rejected" class="num">{{ l.rejectedQuantity | number: '1.0-3' }} {{ l.unitCode }}</td>
+              <td data-label="Reason" class="wrap">{{ l.rejectionReason || '–' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
