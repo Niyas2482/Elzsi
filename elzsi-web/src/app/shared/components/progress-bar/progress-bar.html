@@ -1,0 +1,7 @@
+<span class="wrap">
+  <span class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"
+        [attr.aria-valuenow]="value()">
+    <span class="fill" [style.width.%]="value()"></span>
+  </span>
+  <span class="num">{{ value() }}%</span>
+</span>

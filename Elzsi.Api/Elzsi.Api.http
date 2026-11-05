@@ -1,0 +1,6 @@
+@Elzsi.Api_HostAddress = http://localhost:5287
+
+GET {{Elzsi.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

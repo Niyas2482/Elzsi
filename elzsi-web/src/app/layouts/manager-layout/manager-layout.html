@@ -1,0 +1,44 @@
+<div class="shell" [class.menu-open]="menuOpen()">
+  <button type="button" class="menu-toggle" aria-label="Toggle menu" (click)="toggleMenu()">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+      <path [attr.d]="menuOpen() ? icons.close : icons.menu" />
+    </svg>
+  </button>
+
+  <nav class="sidebar" [class.open]="menuOpen()">
+    <div class="sidebar-logo">
+      <span class="logo-text">ELZSI</span>
+      <small class="logo-sub">MANAGER</small>
+    </div>
+    <ul class="nav-list" role="list">
+      @for (item of navItems; track item.path) {
+        <li>
+          <a [routerLink]="item.path" routerLinkActive="active" (click)="closeMenu()">
+            <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true">
+              <path [attr.d]="item.icon" />
+            </svg>
+            {{ item.label }}
+          </a>
+        </li>
+      }
+    </ul>
+  </nav>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <span class="topbar-title">{{ user()?.organizationName }}</span>
+      <div class="topbar-right">
+        <app-notification-bell />
+        <span class="topbar-user">{{ user()?.fullName }}</span>
+        <button type="button" class="link-btn" (click)="logout()">Sign out</button>
+      </div>
+    </header>
+    <main class="page-content">
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (menuOpen()) {
+    <div class="sidebar-backdrop" (click)="closeMenu()"></div>
+  }
+</div>

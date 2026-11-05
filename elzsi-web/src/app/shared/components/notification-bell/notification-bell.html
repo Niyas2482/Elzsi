@@ -1,0 +1,42 @@
+<div class="bell-wrap">
+  <button type="button" class="bell-btn" [attr.aria-label]="ns.unreadCount() + ' unread notifications'" (click)="ns.toggleOpen()">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+      <path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.91V4a1 1 0 0 0-2 0v1.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2z"/>
+    </svg>
+    @if (ns.unreadCount() > 0) {
+      <span class="badge" aria-hidden="true">{{ ns.unreadCount() > 99 ? '99+' : ns.unreadCount() }}</span>
+    }
+  </button>
+
+  @if (ns.open()) {
+    <div class="dropdown" role="dialog" aria-label="Notifications">
+      <div class="dropdown-head">
+        <strong>Notifications</strong>
+        @if (ns.unreadCount() > 0) {
+          <button type="button" class="link-btn" (click)="ns.markAllRead()">Mark all read</button>
+        }
+      </div>
+      @if (ns.loading()) { <p class="drop-state">Loading…</p> }
+      @else if (!ns.items().length) { <p class="drop-state">No notifications.</p> }
+      @else {
+        <ul class="notif-list" role="list">
+          @for (n of ns.items(); track n.id) {
+            <li [class.unread]="!n.isRead" role="listitem">
+              <div class="notif-body">
+                <p class="notif-title">{{ n.title }}</p>
+                <p class="notif-msg">{{ n.message }}</p>
+                <small class="muted">{{ n.createdAt | date:'dd MMM, hh:mm a' }}</small>
+                @if (n.linkUrl) { <a [routerLink]="[n.linkUrl]" class="notif-link" (click)="ns.markRead(n.id); ns.open.set(false)">{{ n.linkLabel || 'View' }}</a> }
+              </div>
+              <div class="notif-actions">
+                @if (!n.isRead) { <button type="button" class="icon-btn" title="Mark read" (click)="ns.markRead(n.id)">✔</button> }
+                <button type="button" class="icon-btn" title="Dismiss" (click)="ns.delete(n.id)">✕</button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+    <div class="backdrop" (click)="ns.open.set(false)"></div>
+  }
+</div>

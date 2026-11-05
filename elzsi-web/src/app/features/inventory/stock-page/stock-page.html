@@ -1,0 +1,97 @@
+<div class="page-head">
+  <div>
+    <h1>Inventory</h1>
+    @if (loaded()) {
+      <p class="muted sub">{{ total() }} stock {{ total() === 1 ? 'line' : 'lines' }}{{ hasFilters() ? ' found' : '' }}</p>
+    }
+  </div>
+  <div class="head-actions">
+    @if (canCount()) { <a class="btn" [routerLink]="[base(), 'inventory', 'count']">Stock count</a> }
+    @if (canMove()) { <a class="btn primary" [routerLink]="[base(), 'inventory', 'movements', 'new']">+ New movement</a> }
+  </div>
+</div>
+
+<app-inventory-tabs />
+
+@if (low().length > 0) {
+  <section class="card lowpanel" aria-label="Low stock">
+    <h2 class="card-title">⚠ {{ low().length }} {{ low().length === 1 ? 'material is' : 'materials are' }} below the minimum</h2>
+    <ul class="lowlist">
+      @for (m of low(); track m.materialId) {
+        <li>
+          <a [routerLink]="[base(), 'inventory', 'materials', m.materialId]">{{ m.materialName }}</a>
+          <span class="muted"> · {{ m.totalStock | number: '1.0-3' }} of {{ m.minimumStock | number: '1.0-3' }} {{ m.unitCode }}</span>
+          <strong class="late"> short by {{ m.shortfall | number: '1.0-3' }}</strong>
+        </li>
+      }
+    </ul>
+  </section>
+}
+
+<section class="card" [class.sec]="low().length > 0">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Material, code or store" [value]="searchText()" (input)="onSearch($event)" />
+    </div>
+    <div class="field">
+      <label for="location">Store</label>
+      <select id="location" (change)="onLocation($event)">
+        <option value="" [selected]="!query().locationId">All stores</option>
+        @for (l of locations(); track l.id) {
+          <option [value]="l.id" [selected]="query().locationId === l.id">{{ l.name }}{{ l.projectCode ? ' · ' + l.projectCode : '' }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="onSort($event)">
+        @for (o of sortOptions; track o.value) { <option [value]="o.value" [selected]="query().sort === o.value">{{ o.text }}</option> }
+      </select>
+    </div>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="clearFilters()">Clear filters</button> }
+  </div>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="retry()">Try again</button></div>
+  } @else if (!loaded()) {
+    <p class="state" role="status">Loading stock…</p>
+  } @else if (items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No stock matches your search or filters.</p>
+        <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+      } @else if (canMove()) {
+        <p>There is no stock yet. Receive the first delivery.</p>
+        <a class="btn primary" [routerLink]="[base(), 'inventory', 'movements', 'new']" [queryParams]="{ type: 'Receipt' }">Receive stock</a>
+      } @else {
+        <p>There is no stock in your stores yet.</p>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="loading()">
+      <table class="data stack">
+        <thead>
+          <tr><th>Material</th><th>Category</th><th>Store</th><th class="num">Quantity</th></tr>
+        </thead>
+        <tbody>
+          @for (b of items(); track b.materialId + '-' + b.locationId) {
+            <tr>
+              <td data-label="Material">
+                <a [routerLink]="[base(), 'inventory', 'materials', b.materialId]">{{ b.materialName }}</a>
+                <small class="muted block">{{ b.materialCode }}</small>
+              </td>
+              <td data-label="Category">{{ b.categoryName }}</td>
+              <td data-label="Store">
+                {{ b.locationName }}
+                @if (b.projectCode) { <small class="muted block">{{ b.projectCode }}</small> }
+              </td>
+              <td data-label="Quantity" class="num"><strong>{{ b.quantity | number: '1.0-3' }}</strong> {{ b.unitCode }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="query().page" [pageSize]="pageSize" [total]="total()" (pageChange)="goPage($event)" />
+  }
+</section>

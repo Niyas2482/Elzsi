@@ -1,0 +1,115 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to project' : 'Back to projects' }}</a>
+<div class="page-head"><h1>{{ isEdit() ? 'Edit project' : 'New project' }}</h1></div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+      </div>
+    }
+    @if (readOnly()) {
+      <div class="note">This project is completed, so it can no longer be edited.</div>
+    }
+
+    <fieldset [disabled]="readOnly()">
+      <div class="grid2">
+        <div class="field">
+          <label for="projectCode">Project code</label>
+          <input id="projectCode" formControlName="projectCode" maxlength="30" autocomplete="off"
+                 [attr.aria-invalid]="err('projectCode') ? true : null" />
+          @if (err('projectCode'); as m) { <small class="err">{{ m }}</small> }
+          @else if (!isEdit()) { <small class="hint">2 to 30 characters: letters, digits, - _ /. Must be unique.</small> }
+          @else { <small class="hint">The code cannot be changed.</small> }
+        </div>
+
+        <div class="field">
+          <label for="projectName">Project name</label>
+          <input id="projectName" formControlName="projectName" maxlength="200" autocomplete="off"
+                 [attr.aria-invalid]="err('projectName') ? true : null" />
+          @if (err('projectName'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="clientId">Client</label>
+          <select id="clientId" formControlName="clientId" [attr.aria-invalid]="err('clientId') ? true : null">
+            <option [ngValue]="0">Select client</option>
+            @for (c of clients(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+          </select>
+          @if (err('clientId'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="category">Category</label>
+          <select id="category" formControlName="category" [attr.aria-invalid]="err('category') ? true : null">
+            <option value="">Select category</option>
+            @for (c of categories; track c) { <option [value]="c">{{ c }}</option> }
+          </select>
+          @if (err('category'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="managerId">Project manager</label>
+          <select id="managerId" formControlName="managerId" [attr.aria-invalid]="err('managerId') ? true : null">
+            <option [ngValue]="0">Select manager</option>
+            @for (m of managers(); track m.id) { <option [ngValue]="m.id">{{ m.name }}</option> }
+          </select>
+          @if (err('managerId'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="city">City</label>
+          <input id="city" formControlName="city" maxlength="100" autocomplete="off"
+                 [attr.aria-invalid]="err('city') ? true : null" />
+          @if (err('city'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field span2">
+          <label for="siteAddress">Site address</label>
+          <input id="siteAddress" formControlName="siteAddress" maxlength="500" autocomplete="off"
+                 [attr.aria-invalid]="err('siteAddress') ? true : null" />
+          @if (err('siteAddress'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="startDate">Start date</label>
+          <input id="startDate" type="date" formControlName="startDate" [attr.aria-invalid]="err('startDate') ? true : null" />
+          @if (err('startDate'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="endDate">End date</label>
+          <input id="endDate" type="date" formControlName="endDate" [attr.aria-invalid]="err('endDate') ? true : null" />
+          @if (err('endDate'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="approvedBudget">Approved budget (₹)</label>
+          <input id="approvedBudget" type="number" step="0.01" min="0" inputmode="decimal"
+                 formControlName="approvedBudget" [attr.aria-invalid]="err('approvedBudget') ? true : null" />
+          @if (err('approvedBudget'); as m) { <small class="err">{{ m }}</small> }
+          @else { <small class="hint">Up to 2 decimal places. Every change is recorded in the audit log.</small> }
+        </div>
+
+        <div class="field span2">
+          <label for="description">Description (optional)</label>
+          <textarea id="description" rows="4" formControlName="description" maxlength="2000"
+                    [attr.aria-invalid]="err('description') ? true : null"></textarea>
+          <small class="hint">{{ form.controls.description.value.length }} / 2000</small>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="btn primary" [disabled]="saving() || readOnly()">
+        {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create project' }}
+      </button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

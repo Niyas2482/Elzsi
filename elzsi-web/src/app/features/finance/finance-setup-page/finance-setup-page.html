@@ -1,0 +1,119 @@
+<div class="page-head">
+  <div>
+    <h1>Finance setup</h1>
+    <p class="muted sub">Expense categories, and who may approve expenses up to how much.</p>
+  </div>
+</div>
+
+<app-finance-tabs />
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load()">Try again</button></div>
+} @else {
+  <div class="subtabs" role="tablist" aria-label="Setup sections">
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'categories'" [class.active]="tab() === 'categories'" (click)="setTab('categories')">Categories ({{ categories().length }})</button>
+    <button type="button" role="tab" [attr.aria-selected]="tab() === 'limits'" [class.active]="tab() === 'limits'" (click)="setTab('limits')">Approval limits ({{ limits().length }})</button>
+  </div>
+
+  @if (tab() === 'categories') {
+    <section class="card">
+      <p class="hint intro">Every expense belongs to a category, and every project budget is split by category. Switching a category off only stops new use.</p>
+      <form class="inline-form add" (submit)="$event.preventDefault(); addCategory()">
+        <div class="field grow">
+          <label for="cat">New category</label>
+          <input id="cat" type="text" maxlength="100" autocomplete="off" [value]="newCategory()" (input)="onNewCategory($event)" placeholder="For example: Insurance" />
+        </div>
+        <button type="submit" class="btn primary" [disabled]="busy()">Add category</button>
+      </form>
+      @if (formError()) { <p class="err">{{ formError() }}</p> }
+
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Category</th><th class="num">Expenses</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            @for (c of categories(); track c.id) {
+              <tr>
+                <td data-label="Category">
+                  @if (editingCategoryId() === c.id) { <input class="inline" type="text" maxlength="100" [value]="editName()" (input)="onEditName($event)" aria-label="Category name" /> }
+                  @else { {{ c.name }} }
+                </td>
+                <td data-label="Expenses" class="num">{{ c.expenseCount }}</td>
+                <td data-label="Status"><span class="pill" [class.off]="!c.isActive">{{ c.isActive ? '✔ Active' : '✖ Off' }}</span></td>
+                <td data-label="Actions" class="actions">
+                  @if (editingCategoryId() === c.id) {
+                    <button type="button" class="link-btn" [disabled]="busy()" (click)="saveCategory(c)">Save</button>
+                    <button type="button" class="link-btn" (click)="editingCategoryId.set(null)">Cancel</button>
+                  } @else {
+                    <button type="button" class="link-btn" (click)="startEditCategory(c)">Rename</button>
+                    <button type="button" class="link-btn" [disabled]="busy()" (click)="toggleCategory(c)">{{ c.isActive ? 'Switch off' : 'Switch on' }}</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (tab() === 'limits') {
+    <section class="card">
+      <p class="hint intro">
+        An <strong>admin</strong> can approve any amount. Anyone else can approve only up to the limit you give him here, and only expenses he did not write himself.
+        With no limit, a person cannot approve at all.
+      </p>
+      @if (usersError()) { <div class="alert" role="alert">{{ usersError() }}</div> }
+
+      <form class="inline-form add" (submit)="$event.preventDefault(); addLimit()">
+        <div class="field grow">
+          <label for="user">Person</label>
+          <select id="user" (change)="onSelUser($event)">
+            <option value="0" [selected]="!selUser()">Select person</option>
+            @for (u of candidates(); track u.id) { <option [value]="u.id" [selected]="selUser() === u.id">{{ userName(u) }}{{ u.email && u.fullName ? ' · ' + u.email : '' }}</option> }
+          </select>
+        </div>
+        <div class="field">
+          <label for="limit">Approval limit per expense (₹)</label>
+          <input id="limit" type="number" min="0" step="0.01" inputmode="decimal" [value]="selAmount() ?? ''" (input)="onSelAmount($event)" />
+        </div>
+        <button type="submit" class="btn primary" [disabled]="busy()">Set limit</button>
+      </form>
+      @if (formError()) { <p class="err">{{ formError() }}</p> }
+
+      @if (limits().length === 0) {
+        <p class="muted">Nobody has an approval limit yet, so only admins can approve expenses.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="data stack">
+            <thead><tr><th>Person</th><th class="num">Limit per expense</th><th>Last changed</th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              @for (l of limits(); track l.userId) {
+                <tr>
+                  <td data-label="Person">{{ l.userName }}</td>
+                  <td data-label="Limit per expense" class="num">
+                    @if (editingUserId() === l.userId) { <input class="inline" type="number" min="0" step="0.01" inputmode="decimal" [value]="editAmount() ?? ''" (input)="onEditAmount($event)" aria-label="New limit" /> }
+                    @else { <strong>{{ l.limit | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }}</strong> }
+                  </td>
+                  <td data-label="Last changed">{{ l.updatedAt | date: 'dd MMM yyyy' }}</td>
+                  <td data-label="Actions" class="actions">
+                    @if (editingUserId() === l.userId) {
+                      <button type="button" class="link-btn" [disabled]="busy()" (click)="saveLimit(l)">Save</button>
+                      <button type="button" class="link-btn" (click)="editingUserId.set(null)">Cancel</button>
+                    } @else {
+                      <button type="button" class="link-btn" (click)="startEditLimit(l)">Change</button>
+                      <button type="button" class="link-btn" [disabled]="busy()" (click)="removeLimit(l)">Remove</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+}
+
+<app-confirm-dialog />

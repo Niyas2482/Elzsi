@@ -1,0 +1,8 @@
+.snippet {
+  max-width: 320px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+@media (max-width: 760px) {
+  .snippet { max-width: none; -webkit-line-clamp: 3; }
+}

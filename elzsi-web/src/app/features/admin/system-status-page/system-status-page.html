@@ -1,0 +1,67 @@
+<div class="page-head">
+  <div>
+    <h1>System status</h1>
+    <p class="muted sub">Health check and security headers.</p>
+  </div>
+</div>
+
+<section class="card">
+  <div class="titlebar">
+    <h2 class="card-title">API health check</h2>
+    <button type="button" class="btn primary" [disabled]="loading()" (click)="checkHealth()">
+      {{ loading() ? 'Checking…' : 'Check now' }}
+    </button>
+  </div>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }}</div>
+  } @else if (!health()) {
+    <p class="muted">Click "Check now" to ping the API and database.</p>
+  } @else {
+    <p class="muted sub">Last checked {{ checked() | date:'dd MMM yyyy, hh:mm:ss a' }}</p>
+    <div class="stat-row">
+      <span>Overall status</span>
+      <span [class]="statusClass(health()!.status)">{{ health()!.status }}</span>
+    </div>
+    @for (entry of health()!.results | keyvalue; track entry.key) {
+      <div class="stat-row">
+        <span>{{ entry.key }}</span>
+        <span [class]="statusClass(entry.value.status)">
+          {{ entry.value.status }}
+          @if (entry.value.description) { — {{ entry.value.description }} }
+        </span>
+      </div>
+    }
+  }
+</section>
+
+<section class="card">
+  <h2 class="card-title">Security headers</h2>
+  <p class="hint">These headers are set by the API on every response. Verify them by opening DevTools → Network → any request → Response Headers.</p>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Header</th><th>Expected value</th><th>What it does</th></tr></thead>
+      <tbody>
+        @for (h of securityHeaders; track h.name) {
+          <tr>
+            <td><code>{{ h.name }}</code></td>
+            <td>{{ h.expected ?? 'Present (any value)' }}</td>
+            <td class="muted">{{ h.tip }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="card-title">How to verify in browser</h2>
+  <ol class="steps-list">
+    <li>Open the app in Chrome or Edge.</li>
+    <li>Press <kbd>F12</kbd> to open DevTools.</li>
+    <li>Click the <strong>Network</strong> tab.</li>
+    <li>Reload the page (<kbd>Ctrl R</kbd>).</li>
+    <li>Click any request to the API (starts with <code>localhost:44310</code>).</li>
+    <li>Click <strong>Response Headers</strong> — every header in the table above should be present.</li>
+  </ol>
+</section>

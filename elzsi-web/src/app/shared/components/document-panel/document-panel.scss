@@ -1,0 +1,8 @@
+.doc-panel { margin-top: 24px; }
+.doc-form  { background: var(--bg); padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 16px; }
+.doc-list  { display: flex; flex-direction: column; gap: 12px; }
+.doc-item  { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; background: var(--card); }
+.doc-head  { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.doc-title { font-size: 14px; }
+.doc-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.doc-actions input[type="file"] { display: none; }

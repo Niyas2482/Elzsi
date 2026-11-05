@@ -1,0 +1,5 @@
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; background: #eceff4; color: #3d4a5c; }
+[data-status='Posted']           { background: #e8eef7; color: #1d3557; }
+[data-status='PartiallyReceived']{ background: #fff3d6; color: #7a4b00; }
+[data-status='Received']         { background: #e3f4ea; color: #14532d; }
+[data-status='Cancelled']        { background: #fde7e7; color: #8c1d1d; }

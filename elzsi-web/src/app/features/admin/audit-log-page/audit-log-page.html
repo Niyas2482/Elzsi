@@ -1,0 +1,63 @@
+<div class="page-head">
+  <div><h1>Audit log</h1>
+    @if (!loading() && !error()) { <p class="muted sub">{{ total() }} {{ total() === 1 ? 'entry' : 'entries' }}{{ hasFilters() ? ' found' : '' }}</p> }
+  </div>
+</div>
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search"><label for="asearch">Search</label>
+      <input id="asearch" type="search" maxlength="100" placeholder="Action or entity" [value]="search()" (input)="onSearch($event)" />
+    </div>
+    <div class="field"><label for="atype">Entity type</label>
+      <select id="atype" (change)="setFilter(entityType.set.bind(entityType), $event)">
+        <option value="" [selected]="!entityType()">All types</option>
+        @for (t of entityTypes; track t) { <option [value]="t" [selected]="entityType() === t">{{ t }}</option> }
+      </select>
+    </div>
+    <div class="field"><label for="afrom">From</label><input id="afrom" type="date" [value]="from()" (change)="setFilter(from.set.bind(from), $event)" /></div>
+    <div class="field"><label for="ato">To</label><input id="ato" type="date" [value]="to()" (change)="setFilter(to.set.bind(to), $event)" /></div>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="clearFilters()">Clear</button> }
+  </div>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load()">Retry</button></div>
+  } @else if (loading()) {
+    <p class="state" role="status">Loading audit log…</p>
+  } @else if (!items().length) {
+    <div class="state">
+      @if (hasFilters()) { <p>No entries match.</p><button type="button" class="btn" (click)="clearFilters()">Clear filters</button> }
+      @else { <p>No audit entries yet.</p> }
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table class="data stack">
+        <thead><tr><th>Date &amp; time</th><th>Action</th><th>Entity</th><th>By</th><th><span class="sr-only">Details</span></th></tr></thead>
+        <tbody>
+          @for (a of items(); track a.id) {
+            <tr>
+              <td data-label="Date">{{ a.createdAt | date:'dd MMM yyyy, hh:mm a' }}</td>
+              <td data-label="Action"><code>{{ a.action }}</code></td>
+              <td data-label="Entity">{{ a.entityType }}@if (a.entityId) { <small class="muted"> #{{ a.entityId }}</small> }</td>
+              <td data-label="By">{{ a.userName || '–' }}</td>
+              <td>
+                @if (a.oldValues || a.newValues) {
+                  <button type="button" class="link-btn" (click)="toggleExpand(a.id)">{{ expanded() === a.id ? 'Hide' : 'Show' }}</button>
+                }
+              </td>
+            </tr>
+            @if (expanded() === a.id) {
+              <tr class="detail-row">
+                <td colspan="5">
+                  @if (a.oldValues) { <div class="detail-block"><strong>Before</strong><pre>{{ prettyJson(a.oldValues) }}</pre></div> }
+                  @if (a.newValues) { <div class="detail-block"><strong>After</strong><pre>{{ prettyJson(a.newValues) }}</pre></div> }
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="page()" [pageSize]="25" [total]="total()" (pageChange)="goPage($event)" />
+  }
+</section>

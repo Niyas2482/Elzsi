@@ -1,0 +1,75 @@
+@if (loading()) {
+  <p role="status">Loading subcontractor…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'subcontractors']">Back to subcontractors</a>
+} @else if (sub(); as s) {
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a [routerLink]="[base(), 'subcontractors']">Subcontractors</a> / <span>{{ s.name }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ s.name }}</h1>
+      <p class="muted sub">{{ s.openContracts }} open {{ s.openContracts === 1 ? 'contract' : 'contracts' }}</p>
+    </div>
+    <div class="head-actions">
+      <span class="pill" [class.off]="!s.isActive">{{ s.isActive ? '✔ Active' : '✖ Switched off' }}</span>
+      @if (canWrite()) {
+        <a class="btn" [routerLink]="[base(), 'subcontractors', s.id, 'edit']">Edit</a>
+        <button type="button" class="btn" [class.danger]="s.isActive" [disabled]="busy()" (click)="toggleActive()">
+          {{ s.isActive ? 'Switch off' : 'Switch on' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <section class="card">
+    <dl class="facts">
+      <div><dt>Contact person</dt><dd>{{ s.contactPerson || '–' }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ s.phone || '–' }}</dd></div>
+      <div><dt>Email</dt><dd>{{ s.email || '–' }}</dd></div>
+      <div><dt>GST number</dt><dd>{{ s.gstNumber || '–' }}</dd></div>
+      <div><dt>PAN</dt><dd>{{ s.panNumber || '–' }}</dd></div>
+      <div class="wide"><dt>Address</dt><dd>{{ s.address || '–' }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card section">
+    <div class="titlebar">
+      <h2 class="card-title">Contracts ({{ contracts().length }})</h2>
+      @if (canAddContract()) {
+        <a class="btn primary" [routerLink]="[base(), 'contracts', 'new']" [queryParams]="{ subcontractorId: s.id }">+ New contract</a>
+      }
+    </div>
+
+    @if (contracts().length === 0) {
+      <p class="muted">No contracts with this company yet.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead>
+            <tr><th>Contract</th><th>Project</th><th class="num">Current value</th><th>Progress</th><th>Ends</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            @for (c of contracts(); track c.id) {
+              <tr>
+                <td data-label="Contract"><a [routerLink]="[base(), 'contracts', c.id]">{{ c.contractNumber }}</a></td>
+                <td data-label="Project">{{ c.projectCode }}</td>
+                <td data-label="Current value" class="num">{{ c.currentValue | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</td>
+                <td data-label="Progress"><app-progress-bar [value]="c.completionPercent" /></td>
+                <td data-label="Ends">
+                  {{ c.endDate | date: 'dd MMM yyyy' }}
+                  @if (c.isOverdue) { <small class="late block">⚠ Overdue</small> }
+                </td>
+                <td data-label="Status"><app-contract-badge kind="contract" [value]="c.status" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<app-confirm-dialog />

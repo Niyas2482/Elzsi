@@ -1,0 +1,136 @@
+@if (loading()) {
+  <p role="status">Loading order…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'purchasing', 'orders']">Back to orders</a>
+} @else if (order(); as o) {
+  <nav class="crumbs" aria-label="Breadcrumb"><a [routerLink]="[base(), 'purchasing', 'orders']">Purchase orders</a> / <span>{{ o.poNumber }}</span></nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ o.poNumber }}</h1>
+      <p class="muted sub">
+        {{ o.supplierName }} · <a [routerLink]="[base(), 'projects', o.projectId]">{{ o.projectCode }} · {{ o.projectName }}</a> ·
+        <a [routerLink]="[base(), 'purchasing', 'requests', o.purchaseRequestId]">{{ o.prNumber }}</a>
+      </p>
+    </div>
+    <div class="head-actions">
+      <app-purchasing-badge kind="order" [value]="o.status" />
+      @if (o.canReceive) { <a class="btn primary" [routerLink]="[base(), 'purchasing', 'orders', o.id, 'receive']">Receive goods</a> }
+      @if (o.canApprove) { <button type="button" class="btn primary" [disabled]="busy()" (click)="approve()">Approve order</button> }
+      @if (o.canEdit) { <a class="btn" [routerLink]="[base(), 'purchasing', 'orders', o.id, 'edit']">Edit</a> }
+      @if (o.canClose) { <button type="button" class="btn" [disabled]="busy()" (click)="startPanel('close')">Close short</button> }
+      @if (o.canCancel) { <button type="button" class="btn danger" [disabled]="busy()" (click)="startPanel('cancel')">Cancel order</button> }
+      @if (o.canDiscard) { <button type="button" class="btn danger" [disabled]="busy()" (click)="discard()">Discard draft</button> }
+    </div>
+  </div>
+
+  @if (o.isOverdue) { <div class="alert" role="alert">⚠ This order was expected on {{ o.expectedDeliveryDate | date: 'dd MMM yyyy' }} and has not been fully received.</div> }
+  @if (o.status === 'Closed' || o.status === 'Cancelled') {
+    <div class="note" role="status"><strong>{{ o.status === 'Closed' ? 'Closed short' : 'Cancelled' }} by {{ o.closedByName || '–' }} on {{ o.closedAt | date: 'dd MMM yyyy' }}:</strong> {{ o.closureNote }}</div>
+  }
+  @if (o.status === 'Draft') { <div class="note" role="status">This order is a draft. Goods can be received only after an admin approves it.</div> }
+  @if (o.pricesHidden) { <div class="note" role="status">Prices are visible to purchasing staff only. You can see the quantities.</div> }
+
+  @if (panel(); as p) {
+    <div class="decision" role="group" aria-label="Close or cancel">
+      <strong>{{ p === 'close' ? 'Close this order short' : 'Cancel this order' }}</strong>
+      <p class="hint">{{ p === 'close' ? 'No more deliveries are coming. What never arrived is freed so it can be ordered elsewhere.' : 'The order is cancelled and its quantities go back to the request.' }}</p>
+      <div class="field">
+        <label for="reason">Reason (required)</label>
+        <textarea id="reason" rows="2" maxlength="500" [value]="reason()" (input)="onReason($event)"></textarea>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn danger" [disabled]="busy()" (click)="confirmPanel()">{{ p === 'close' ? 'Confirm closing' : 'Confirm cancellation' }}</button>
+        <button type="button" class="btn" (click)="panel.set(null)">Back</button>
+      </div>
+    </div>
+  }
+
+  @if (!o.pricesHidden) {
+    <section class="stats" aria-label="Order value" style="margin-top: 16px;">
+      <div class="stat"><strong>{{ o.subTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong><span>Before GST</span></div>
+      <div class="stat"><strong>{{ o.taxTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong><span>GST</span></div>
+      <div class="stat"><strong>{{ o.grandTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong><span>Order total</span></div>
+      <div class="stat"><strong>{{ o.fullyReceivedLines }} of {{ o.lineCount }}</strong><span>Lines fully received</span></div>
+    </section>
+  }
+
+  <section class="card section">
+    <dl class="facts">
+      <div><dt>Order date</dt><dd>{{ o.orderDate | date: 'dd MMM yyyy' }}</dd></div>
+      <div><dt>Expected delivery</dt><dd>{{ o.expectedDeliveryDate ? (o.expectedDeliveryDate | date: 'dd MMM yyyy') : '–' }}</dd></div>
+      <div><dt>Payment terms</dt><dd>{{ o.paymentTermsDays }} days</dd></div>
+      <div><dt>Prices from</dt><dd>{{ o.quotationNumber || 'Typed by the buyer' }}</dd></div>
+      <div><dt>Created by</dt><dd>{{ o.createdByName || '–' }}</dd></div>
+      @if (o.approvedAt) { <div><dt>Approved</dt><dd>{{ o.approvedByName || '–' }} · {{ o.approvedAt | date: 'dd MMM yyyy' }}</dd></div> }
+      @if (o.notes) { <div class="wide"><dt>Notes</dt><dd class="pre">{{ o.notes }}</dd></div> }
+    </dl>
+
+    <h2 class="card-title section">Lines ({{ o.lines.length }})</h2>
+    <div class="table-wrap">
+      <table class="data stack">
+        <thead>
+          <tr>
+            <th>Material</th><th class="num">Ordered</th><th>Received</th><th class="num">Rejected</th><th class="num">Still expected</th>
+            @if (!o.pricesHidden) { <th class="num">Price</th><th class="num">GST</th><th class="num">Total</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of o.lines; track l.id) {
+            <tr>
+              <td data-label="Material">{{ l.materialName }}<small class="muted block">{{ l.materialCode }}</small></td>
+              <td data-label="Ordered" class="num">{{ l.orderedQuantity | number: '1.0-3' }} {{ l.unitCode }}</td>
+              <td data-label="Received"><app-progress-bar [value]="percent(l)" /><small class="muted block">{{ l.acceptedQuantity | number: '1.0-3' }} accepted</small></td>
+              <td data-label="Rejected" class="num">{{ l.rejectedQuantity | number: '1.0-3' }}</td>
+              <td data-label="Still expected" class="num"><strong>{{ l.remainingQuantity | number: '1.0-3' }}</strong></td>
+              @if (!o.pricesHidden) {
+                <td data-label="Price" class="num">{{ l.unitPrice | currency: 'INR' : 'symbol' : '1.2-4' : 'en-IN' }}</td>
+                <td data-label="GST" class="num">{{ l.taxPercent }}%</td>
+                <td data-label="Total" class="num"><strong>{{ l.lineTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong></td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card section">
+        <div class="titlebar">
+      <h2 class="card-title">Goods receipts ({{ receipts().length }})</h2>
+      <div class="head-actions">
+        @if (canBill()) {
+          <a class="btn" [routerLink]="[base(), 'finance', 'bills', 'new']" [queryParams]="{ orderId: o.id }">Record bill</a>
+        }
+        @if (o.canReceive) {
+          <a class="btn primary" [routerLink]="[base(), 'purchasing', 'orders', o.id, 'receive']">Receive goods</a>
+        }
+      </div>
+    </div>
+    @if (receipts().length === 0) {
+      <p class="muted">Nothing has been received on this order yet.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Receipt</th><th>Date</th><th>Store</th><th>Delivery note</th><th class="num">Lines</th><th class="num">With rejections</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (g of receipts(); track g.id) {
+              <tr>
+                <td data-label="Receipt"><a [routerLink]="[base(), 'purchasing', 'receipts', g.id]">{{ g.grnNumber }}</a></td>
+                <td data-label="Date">{{ g.receiptDate | date: 'dd MMM yyyy' }}</td>
+                <td data-label="Store">{{ g.locationName }}</td>
+                <td data-label="Delivery note">{{ g.deliveryNoteNumber || '–' }}</td>
+                <td data-label="Lines" class="num">{{ g.lineCount }}</td>
+                <td data-label="With rejections" class="num">{{ g.rejectedLines }}</td>
+                <td data-label="Status"><app-purchasing-badge kind="receipt" [value]="g.status" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
+
+<app-confirm-dialog />

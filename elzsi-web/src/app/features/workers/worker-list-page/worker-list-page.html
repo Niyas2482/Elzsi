@@ -1,0 +1,132 @@
+<div class="page-head">
+  <div>
+    <h1>Workers</h1>
+    @if (loaded()) {
+      <p class="muted sub">{{ total() }} {{ total() === 1 ? 'worker' : 'workers' }}{{ hasFilters() ? ' found' : '' }}</p>
+    }
+  </div>
+  @if (canCreate()) {
+    <a class="btn primary" [routerLink]="[base(), 'workers', 'new']">+ New worker</a>
+  }
+</div>
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Name, code or phone"
+             [value]="searchText()" (input)="onSearch($event)" />
+    </div>
+
+    <div class="field">
+      <label for="trade">Trade</label>
+      <select id="trade" (change)="onTrade($event)">
+        <option value="" [selected]="!query().tradeId">All trades</option>
+        @for (t of trades(); track t.id) {
+          <option [value]="t.id" [selected]="query().tradeId === t.id">{{ t.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="project">Project</label>
+      <select id="project" (change)="onProject($event)">
+        <option value="" [selected]="!query().projectId">All projects</option>
+        @for (p of projects(); track p.id) {
+          <option [value]="p.id" [selected]="query().projectId === p.id">{{ p.projectCode }} · {{ p.projectName }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" (change)="onStatus($event)">
+        <option value="" [selected]="!query().status">All statuses</option>
+        @for (s of statuses; track s) {
+          <option [value]="s" [selected]="query().status === s">{{ statusLabel(s) }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field only-mobile">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="onSortSelect($event)">
+        @for (o of sortOptions; track o.value) {
+          <option [value]="o.value" [selected]="sortValue() === o.value">{{ o.text }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="size">Per page</label>
+      <select id="size" (change)="onPageSize($event)">
+        @for (n of pageSizes; track n) {
+          <option [value]="n" [selected]="query().pageSize === n">{{ n }}</option>
+        }
+      </select>
+    </div>
+
+    @if (hasFilters()) {
+      <button type="button" class="link-btn clear" (click)="clearFilters()">Clear filters</button>
+    }
+  </div>
+
+  @if (error()) {
+    <div class="alert" role="alert">
+      {{ error() }} <button type="button" class="link-btn" (click)="retry()">Try again</button>
+    </div>
+  } @else if (!loaded()) {
+    <p class="state" role="status">Loading workers…</p>
+  } @else if (items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No workers match your search or filters.</p>
+        <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+      } @else if (canCreate()) {
+        <p>No workers yet.</p>
+        <a class="btn primary" [routerLink]="[base(), 'workers', 'new']">Add the first worker</a>
+      } @else {
+        <p>No workers are on your projects yet.</p>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="loading()">
+      <table class="data stack">
+        <thead>
+          <tr>
+            <th [attr.aria-sort]="ariaSort('code')"><button type="button" (click)="sort('code')">Code {{ arrow('code') }}</button></th>
+            <th [attr.aria-sort]="ariaSort('name')"><button type="button" (click)="sort('name')">Name {{ arrow('name') }}</button></th>
+            <th [attr.aria-sort]="ariaSort('trade')"><button type="button" (click)="sort('trade')">Trade {{ arrow('trade') }}</button></th>
+            <th>Phone</th>
+            <th>Projects</th>
+            <th class="num">Wage</th>
+            <th [attr.aria-sort]="ariaSort('status')"><button type="button" (click)="sort('status')">Status {{ arrow('status') }}</button></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (w of items(); track w.id) {
+            <tr>
+              <td data-label="Code"><a [routerLink]="[base(), 'workers', w.id]">{{ w.workerCode }}</a></td>
+              <td data-label="Name"><a [routerLink]="[base(), 'workers', w.id]">{{ w.fullName }}</a></td>
+              <td data-label="Trade">{{ w.tradeName }}</td>
+              <td data-label="Phone">{{ w.phone || '–' }}</td>
+              <td data-label="Projects" class="projects">
+                @for (p of w.currentProjects; track p.projectId) {
+                  <span class="chip" [title]="p.projectName">{{ p.projectCode }}</span>
+                } @empty {
+                  <span class="muted">Not assigned</span>
+                }
+              </td>
+              <td data-label="Wage" class="num">
+                {{ w.wageRate | currency: 'INR' : 'symbol' : '1.0-2' : 'en-IN' }} <small class="muted">{{ wageUnit(w.wageType) }}</small>
+              </td>
+              <td data-label="Status"><app-worker-status-badge [status]="w.status" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pager [page]="query().page" [pageSize]="query().pageSize" [total]="total()" (pageChange)="goPage($event)" />
+  }
+</section>

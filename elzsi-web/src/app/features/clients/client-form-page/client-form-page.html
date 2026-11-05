@@ -1,0 +1,80 @@
+<div class="page-head">
+  <a class="back-link" routerLink="/admin/clients">← Back to clients</a>
+  <h1>{{ isEdit() ? 'Edit client' : 'Add a client' }}</h1>
+</div>
+
+@if (loading()) {
+  <p class="state" role="status">Loading…</p>
+} @else {
+<form class="form-card" (submit)="$event.preventDefault()" novalidate>
+  <section class="form-section">
+    <h2 class="section-title">Details</h2>
+    <div class="grid2">
+
+      <div class="field span2">
+        <label for="fname">Client name</label>
+        <input id="fname" type="text" maxlength="200"
+               [value]="name()" (input)="onName($event)"
+               placeholder="e.g. Godrej Properties" />
+        @if (submitted() && problems()['name']) {
+          <span class="field-error">{{ problems()['name'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="fcontact">Contact person (optional)</label>
+        <input id="fcontact" type="text" maxlength="150"
+               [value]="contactPerson()" (input)="onContact($event)" />
+      </div>
+
+      <div class="field">
+        <label for="fphone">Phone (optional)</label>
+        <input id="fphone" type="tel" maxlength="20"
+               [value]="phone()" (input)="onPhone($event)"
+               placeholder="+91 98765 43210" />
+        @if (submitted() && problems()['phone']) {
+          <span class="field-error">{{ problems()['phone'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="femail">Email (optional)</label>
+        <input id="femail" type="email" maxlength="256"
+               [value]="email()" (input)="onEmail($event)"
+               placeholder="contact@company.com" />
+        @if (submitted() && problems()['email']) {
+          <span class="field-error">{{ problems()['email'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="fgst">GST number (optional)</label>
+        <input id="fgst" type="text" maxlength="15"
+               [value]="gstNumber()" (input)="onGst($event)"
+               placeholder="29ABCDE1234F1Z5" style="text-transform:uppercase" />
+        @if (submitted() && problems()['gst']) {
+          <span class="field-error">{{ problems()['gst'] }}</span>
+        }
+      </div>
+
+      <div class="field span2">
+        <label for="faddress">Address (optional)</label>
+        <textarea id="faddress" rows="3" maxlength="500"
+                  [value]="address()" (input)="onAddress($event)"></textarea>
+      </div>
+
+    </div>
+  </section>
+
+  @if (banner()) {
+    <div class="alert" role="alert" style="margin: 0 32px">{{ banner() }}</div>
+  }
+
+  <div class="form-actions">
+    <button type="button" class="btn primary" [disabled]="saving()" (click)="save()">
+      {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add client' }}
+    </button>
+    <button type="button" class="btn" routerLink="/admin/clients">Cancel</button>
+  </div>
+</form>
+}

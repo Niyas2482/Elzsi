@@ -1,0 +1,34 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to company' : 'Back to subcontractors' }}</a>
+<div class="page-head"><h1>{{ isEdit() ? 'Edit subcontractor' : 'New subcontractor' }}</h1></div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (banner()) { <div class="alert" role="alert">{{ banner() }}</div> }
+
+    <div class="grid2">
+      <div class="field span2">
+        <label for="name">Company name</label>
+        <input id="name" formControlName="name" maxlength="200" autocomplete="off" [attr.aria-invalid]="err('name') ? true : null" />
+        @if (err('name'); as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      @for (f of fields; track f.name) {
+        <div class="field" [class.span2]="f.span">
+          <label [for]="f.name">{{ f.label }} (optional)</label>
+          <input [id]="f.name" [type]="f.type" [formControlName]="f.name" autocomplete="off"
+                 [attr.aria-invalid]="err(f.name) ? true : null" />
+          @if (err(f.name); as m) { <small class="err">{{ m }}</small> }
+        </div>
+      }
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn primary" [disabled]="saving()">{{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add subcontractor' }}</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

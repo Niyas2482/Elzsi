@@ -1,0 +1,60 @@
+<div class="page-head">
+  <h1>Finance</h1>
+  @if (list.loaded()) { <p class="muted sub">{{ list.total() }} {{ list.total() === 1 ? 'payment' : 'payments' }}{{ hasFilters() ? ' found' : '' }}</p> }
+</div>
+
+<app-finance-tabs />
+
+@if (!canManage()) {
+  <div class="note">Payments are managed by the finance team.</div>
+} @else {
+  <section class="card">
+    <div class="toolbar">
+      <div class="field search"><label for="psearch">Search</label>
+        <input id="psearch" type="search" maxlength="100" placeholder="Payment, bill, supplier or reference" [value]="list.searchText()" (input)="list.onSearch($event)" />
+      </div>
+      <div class="field"><label for="pstatus">Status</label>
+        <select id="pstatus" (change)="list.setFilter('status',$event)">
+          <option value="" [selected]="!list.query().status">All</option>
+          @for (s of statuses; track s) { <option [value]="s" [selected]="list.query().status === s">{{ statusLabel(s) }}</option> }
+        </select>
+      </div>
+      <div class="field"><label for="pfrom">From</label><input id="pfrom" type="date" [value]="list.query().from" (change)="onFrom($event)" /></div>
+      <div class="field"><label for="pto">To</label><input id="pto" type="date" [value]="list.query().to" (change)="onTo($event)" /></div>
+      @if (hasFilters()) { <button type="button" class="link-btn" (click)="list.clear(['search','status','from','to'])">Clear</button> }
+    </div>
+
+    @if (list.error()) {
+      <div class="alert">{{ list.error() }} <button type="button" class="link-btn" (click)="list.retry()">Retry</button></div>
+    } @else if (!list.loaded()) {
+      <p class="state" role="status">Loading payments…</p>
+    } @else if (!list.items().length) {
+      <div class="state">
+        @if (hasFilters()) { <p>No payments match.</p><button type="button" class="btn" (click)="list.clear(['search','status','from','to'])">Clear filters</button> }
+        @else { <p>No payments yet. Open a posted bill and choose "Record payment".</p>
+          <a class="btn primary" [routerLink]="[base(),'finance','bills']" [queryParams]="{status:'Posted'}">Open posted bills</a> }
+      </div>
+    } @else {
+      <div class="table-wrap" [class.dim]="list.loading()">
+        <table class="data stack">
+          <thead><tr><th>Payment</th><th>Supplier</th><th>Bill</th><th>Date</th><th>Mode</th><th>Reference</th><th class="num">Amount</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (p of list.items(); track p.id) {
+              <tr>
+                <td data-label="Payment"><a [routerLink]="[base(),'finance','bills',p.supplierBillId]">{{ p.paymentNumber }}</a></td>
+                <td data-label="Supplier">{{ p.supplierName }}</td>
+                <td data-label="Bill">{{ p.billNumber }}<small class="muted block">{{ p.supplierInvoiceNumber }}</small></td>
+                <td data-label="Date">{{ p.paymentDate | date:'dd MMM yyyy' }}</td>
+                <td data-label="Mode">{{ modeLabel(p.mode) }}</td>
+                <td data-label="Reference">{{ p.referenceNumber || '–' }}</td>
+                <td data-label="Amount" class="num"><strong>{{ p.amount | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></td>
+                <td data-label="Status"><span class="pill" [class.off]="p.status === 'Cancelled'">{{ p.status === 'Cancelled' ? '✖ Cancelled' : '✔ Posted' }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [page]="list.query().page" [pageSize]="20" [total]="list.total()" (pageChange)="list.goPage($event)" />
+    }
+  </section>
+}

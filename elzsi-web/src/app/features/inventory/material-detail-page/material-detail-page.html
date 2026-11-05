@@ -1,0 +1,82 @@
+@if (loading()) {
+  <p role="status">Loading material…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'inventory', 'materials']">Back to materials</a>
+} @else if (detail(); as d) {
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a [routerLink]="[base(), 'inventory', 'materials']">Materials</a> / <span>{{ d.material.materialCode }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ d.material.name }}</h1>
+      <p class="muted sub">{{ d.material.materialCode }} · {{ d.material.categoryName }} · counted in {{ d.material.unitCode }}</p>
+    </div>
+    <div class="head-actions">
+      <span class="pill" [class.off]="!d.material.isActive">{{ d.material.isActive ? '✔ Active' : '✖ Switched off' }}</span>
+      @if (canMaster()) {
+        <a class="btn" [routerLink]="[base(), 'inventory', 'materials', d.material.id, 'edit']">Edit</a>
+        <button type="button" class="btn" [class.danger]="d.material.isActive" [disabled]="busy()" (click)="toggleActive()">
+          {{ d.material.isActive ? 'Switch off' : 'Switch on' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <section class="stats" aria-label="Stock summary">
+    <div class="stat" [class.lowstat]="d.material.isLowStock">
+      <strong>{{ d.material.totalStock | number: '1.0-3' }} {{ d.material.unitCode }}</strong>
+      <span>In stock {{ d.material.isLowStock ? '(⚠ below the minimum)' : '' }}</span>
+    </div>
+    <div class="stat"><strong>{{ d.material.minimumStock | number: '1.0-3' }} {{ d.material.unitCode }}</strong><span>Minimum stock</span></div>
+    <div class="stat"><strong>{{ d.material.standardUnitCost | currency: 'INR' : 'symbol' : '1.2-4' : 'en-IN' }}</strong><span>Cost per {{ d.material.unitCode }}</span></div>
+    <div class="stat">
+      <strong>{{ (d.material.totalStock * d.material.standardUnitCost) | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong>
+      <span>Stock value at cost</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="titlebar">
+      <h2 class="card-title">Stock by store</h2>
+      <div class="head-actions">
+        @if (canMove() && d.material.isActive) {
+          <a class="btn" [routerLink]="[base(), 'inventory', 'movements', 'new']" [queryParams]="{ type: 'Receipt', materialId: d.material.id }">Receive</a>
+          <a class="btn" [routerLink]="[base(), 'inventory', 'movements', 'new']" [queryParams]="{ type: 'Transfer', materialId: d.material.id }">Transfer</a>
+          <a class="btn" [routerLink]="[base(), 'inventory', 'movements', 'new']" [queryParams]="{ type: 'Issue', materialId: d.material.id }">Issue</a>
+        }
+        <a class="btn" [routerLink]="[base(), 'inventory', 'movements']" [queryParams]="{ materialId: d.material.id }">View movements</a>
+      </div>
+    </div>
+
+    @if (d.stock.length === 0) {
+      <p class="muted">No stock of this material in any store you can see.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Store</th><th>Type</th><th>Project</th><th class="num">Quantity</th></tr></thead>
+          <tbody>
+            @for (s of d.stock; track s.locationId) {
+              <tr>
+                <td data-label="Store">{{ s.locationName }}</td>
+                <td data-label="Type">{{ s.locationType === 'Warehouse' ? 'Warehouse' : 'Project store' }}</td>
+                <td data-label="Project">{{ s.projectCode || '–' }}</td>
+                <td data-label="Quantity" class="num"><strong>{{ s.quantity | number: '1.0-3' }}</strong> {{ d.material.unitCode }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  @if (d.material.description) {
+    <section class="card section">
+      <h2 class="card-title">Description</h2>
+      <p class="pre">{{ d.material.description }}</p>
+    </section>
+  }
+}
+
+<app-confirm-dialog />

@@ -1,0 +1,159 @@
+<div class="page-head">
+  <a class="back-link" [routerLink]="isEdit() ? ['/admin/managers', manager()!.id] : ['/admin/managers']">
+    ← Back to managers
+  </a>
+  <h1>{{ isEdit() ? 'Edit manager' : 'Add a manager' }}</h1>
+</div>
+
+@if (loading()) {
+  <p class="state" role="status">Loading…</p>
+} @else if (failed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+
+<form class="form-card" (submit)="$event.preventDefault()" novalidate>
+
+  <section class="form-section">
+    <h2 class="section-title">Details</h2>
+    <div class="grid2">
+
+      <div class="field span2">
+        <label for="fname">Full name</label>
+        <input id="fname" type="text" maxlength="150" autocomplete="name"
+               [value]="fullName()" (input)="onName($event)"
+               placeholder="e.g. Arun Sharma" />
+        @if (submitted() && problems()['name']) {
+          <span class="field-error">{{ problems()['name'] }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="femail">Email address</label>
+        <input id="femail" type="email" maxlength="256" autocomplete="email"
+               [value]="email()" (input)="onEmail($event)"
+               [attr.readonly]="isEdit() ? true : null"
+               placeholder="manager@company.com" />
+        @if (submitted() && problems()['email']) {
+          <span class="field-error">{{ problems()['email'] }}</span>
+        }
+        @if (isEdit()) {
+          <small class="hint">Email cannot be changed after creation.</small>
+        }
+      </div>
+
+      <div class="field">
+        <label for="fphone">Phone (optional)</label>
+        <input id="fphone" type="tel" maxlength="20" autocomplete="tel"
+               [value]="phone()" (input)="onPhone($event)"
+               placeholder="+91 98765 43210" />
+        @if (submitted() && problems()['phone']) {
+          <span class="field-error">{{ problems()['phone'] }}</span>
+        }
+      </div>
+
+      <div class="field span2">
+        <label class="toggle-label">
+          <span class="toggle-wrap">
+            <input type="checkbox" class="toggle-input"
+                   [checked]="isActive()"
+                   (change)="onActive($event)" />
+            <span class="toggle-track">
+              <span class="toggle-thumb"></span>
+            </span>
+          </span>
+          <span class="toggle-text">Active — inactive managers cannot log in</span>
+        </label>
+      </div>
+
+    </div>
+  </section>
+
+  @if (!isEdit()) {
+    <section class="form-section">
+      <h2 class="section-title">Set password</h2>
+      <div class="grid2">
+        <div class="field">
+          <label for="fpw">Password</label>
+          <div class="pw-wrap">
+            <input id="fpw" [type]="showPw() ? 'text' : 'password'" maxlength="200"
+                   autocomplete="new-password"
+                   [value]="newPw()" (input)="onPw($event)" />
+            <button type="button" class="link-btn" (click)="showPw.set(!showPw())">
+              {{ showPw() ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+          <small class="hint">8+ characters, upper and lowercase, a number, and a special character.</small>
+          @if (submitted() && problems()['pw']) {
+            <span class="field-error">{{ problems()['pw'] }}</span>
+          }
+        </div>
+        <div class="field">
+          <label for="fcpw">Confirm password</label>
+          <input id="fcpw" [type]="showPw() ? 'text' : 'password'" maxlength="200"
+                   autocomplete="new-password"
+                   [value]="confirmPw()" (input)="onConfirm($event)" />
+          @if (submitted() && problems()['cfm']) {
+            <span class="field-error">{{ problems()['cfm'] }}</span>
+          }
+        </div>
+      </div>
+      <p class="hint info-note">Share the email and this password with the manager so they can log in at the manager portal.</p>
+    </section>
+  }
+
+  @if (isEdit()) {
+    <section class="form-section">
+      <h2 class="section-title">
+        Change password <span class="optional-label">(optional)</span>
+      </h2>
+      @if (!changingPw()) {
+        <button type="button" class="btn" (click)="startChangePw()">Change password</button>
+      } @else {
+        <div class="grid2">
+          <div class="field">
+            <label for="fnpw">New password</label>
+            <div class="pw-wrap">
+              <input id="fnpw" [type]="showPw() ? 'text' : 'password'" maxlength="200"
+                     autocomplete="new-password"
+                     [value]="newPw()" (input)="onPw($event)"
+                     placeholder="New password" />
+              <button type="button" class="link-btn" (click)="showPw.set(!showPw())">
+                {{ showPw() ? 'Hide' : 'Show' }}
+              </button>
+            </div>
+            @if (submitted() && problems()['pw']) {
+              <span class="field-error">{{ problems()['pw'] }}</span>
+            }
+          </div>
+          <div class="field">
+            <label for="fcpw2">Confirm new password</label>
+            <input id="fcpw2" [type]="showPw() ? 'text' : 'password'" maxlength="200"
+                   autocomplete="new-password"
+                   [value]="confirmPw()" (input)="onConfirm($event)" />
+            @if (submitted() && problems()['cfm']) {
+              <span class="field-error">{{ problems()['cfm'] }}</span>
+            }
+          </div>
+        </div>
+        <button type="button" class="link-btn" style="margin-top:8px" (click)="cancelChangePw()">
+          Cancel password change
+        </button>
+      }
+    </section>
+  }
+
+  @if (banner()) {
+    <div class="alert" role="alert" style="margin: 0 32px">{{ banner() }}</div>
+  }
+
+  <div class="form-actions">
+    <button type="button" class="btn primary" [disabled]="saving()" (click)="save()">
+      {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add manager' }}
+    </button>
+    <button type="button" class="btn" [routerLink]="isEdit() ? ['/admin/managers', manager()!.id] : ['/admin/managers']">
+      Cancel
+    </button>
+  </div>
+
+</form>
+}

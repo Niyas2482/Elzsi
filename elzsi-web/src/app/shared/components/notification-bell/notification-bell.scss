@@ -1,0 +1,50 @@
+.bell-wrap { position: relative; }
+
+.bell-btn {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border: none; background: transparent; cursor: pointer;
+  color: var(--text-muted); border-radius: 50%;
+  &:hover { background: var(--hover); color: var(--text); }
+}
+
+.badge {
+  position: absolute; top: 2px; right: 2px;
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  background: var(--danger, #e53e3e); color: #fff; font-size: 10px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; line-height: 1;
+}
+
+.dropdown {
+  position: absolute; top: calc(100% + 8px); right: 0; width: 340px; max-height: 480px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.18); z-index: 200; overflow: hidden;
+  display: flex; flex-direction: column;
+}
+
+.dropdown-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  strong { font-size: 14px; }
+}
+
+.drop-state { padding: 24px 16px; text-align: center; color: var(--text-muted); font-size: 14px; }
+
+.notif-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+
+.notif-list li {
+  display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border);
+  transition: background .15s;
+  &:last-child { border-bottom: none; }
+  &.unread { background: var(--bg-accent, #f0f4ff); }
+  &:hover { background: var(--hover); }
+}
+
+.notif-body { flex: 1; min-width: 0; }
+.notif-title { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+.notif-msg   { font-size: 12px; color: var(--text-muted); margin: 0 0 4px; line-height: 1.4; }
+.notif-link  { font-size: 12px; color: var(--orange); text-decoration: none; font-weight: 600; &:hover { text-decoration: underline; } }
+
+.notif-actions { display: flex; flex-direction: column; gap: 4px; }
+.icon-btn { background: none; border: none; cursor: pointer; padding: 2px 4px; font-size: 13px; color: var(--text-muted); border-radius: 4px; &:hover { background: var(--hover); color: var(--text); } }
+
+.backdrop { position: fixed; inset: 0; z-index: 199; }

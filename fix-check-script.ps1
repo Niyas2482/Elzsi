@@ -1,0 +1,1 @@
+$file = Join-Path (Get-Location) 'check-api.ps1'; if (-not (Test-Path $file)) { exit 1 }; $lines = [System.IO.File]::ReadAllLines((Resolve-Path $file).Path); Write-Host ('Total lines read: ' + $lines.Count) -ForegroundColor Green

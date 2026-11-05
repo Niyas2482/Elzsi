@@ -1,0 +1,78 @@
+<div class="page-head">
+  <div>
+    <h1>Purchasing</h1>
+    @if (list.loaded()) { <p class="muted sub">{{ list.total() }} {{ list.total() === 1 ? 'receipt' : 'receipts' }}{{ hasFilters() ? ' found' : '' }}</p> }
+  </div>
+</div>
+
+<app-purchasing-tabs />
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Receipt, order, supplier or delivery note" [value]="list.searchText()" (input)="list.onSearch($event)" />
+    </div>
+    <div class="field">
+      <label for="project">Project</label>
+      <select id="project" (change)="list.setFilter('projectId', $event)">
+        <option value="" [selected]="!list.query().projectId">All projects</option>
+        @for (p of projects(); track p.id) { <option [value]="p.id" [selected]="list.query().projectId === p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" (change)="list.setFilter('status', $event)">
+        <option value="" [selected]="!list.query().status">All statuses</option>
+        @for (s of statuses; track s) { <option [value]="s" [selected]="list.query().status === s">{{ s }}</option> }
+      </select>
+    </div>
+    <div class="field"><label for="from">From</label><input id="from" type="date" [value]="list.query().from" (change)="onFrom($event)" /></div>
+    <div class="field"><label for="to">To</label><input id="to" type="date" [value]="list.query().to" (change)="onTo($event)" /></div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="list.setFilter('sort', $event)">
+        @for (o of sortOptions; track o.value) { <option [value]="o.value" [selected]="list.query().sort === o.value">{{ o.text }}</option> }
+      </select>
+    </div>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="list.clear(['search', 'projectId', 'status', 'from', 'to'])">Clear filters</button> }
+  </div>
+
+  @if (list.error()) {
+    <div class="alert" role="alert">{{ list.error() }} <button type="button" class="link-btn" (click)="list.retry()">Try again</button></div>
+  } @else if (!list.loaded()) {
+    <p class="state" role="status">Loading receipts…</p>
+  } @else if (list.items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No receipts match your search or filters.</p>
+        <button type="button" class="btn" (click)="list.clear(['search', 'projectId', 'status', 'from', 'to'])">Clear filters</button>
+      } @else {
+        <p>No goods have been received yet. Open an approved order and choose "Receive goods".</p>
+        <a class="btn primary" [routerLink]="[base(), 'purchasing', 'orders']" [queryParams]="{ status: 'Approved' }">Open approved orders</a>
+      }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="list.loading()">
+      <table class="data stack">
+        <thead><tr><th>Receipt</th><th>Order</th><th>Supplier</th><th>Project</th><th>Store</th><th>Date</th><th>Delivery note</th><th class="num">Lines</th><th>Status</th></tr></thead>
+        <tbody>
+          @for (g of list.items(); track g.id) {
+            <tr>
+              <td data-label="Receipt"><a [routerLink]="[base(), 'purchasing', 'receipts', g.id]">{{ g.grnNumber }}</a></td>
+              <td data-label="Order"><a [routerLink]="[base(), 'purchasing', 'orders', g.purchaseOrderId]">{{ g.poNumber }}</a></td>
+              <td data-label="Supplier">{{ g.supplierName }}</td>
+              <td data-label="Project">{{ g.projectCode }}</td>
+              <td data-label="Store">{{ g.locationName }}</td>
+              <td data-label="Date">{{ g.receiptDate | date: 'dd MMM yyyy' }}</td>
+              <td data-label="Delivery note">{{ g.deliveryNoteNumber || '–' }}</td>
+              <td data-label="Lines" class="num">{{ g.lineCount }}@if (g.rejectedLines > 0) { <small class="late block">{{ g.rejectedLines }} with rejections</small> }</td>
+              <td data-label="Status"><app-purchasing-badge kind="receipt" [value]="g.status" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="list.query().page" [pageSize]="20" [total]="list.total()" (pageChange)="list.goPage($event)" />
+  }
+</section>

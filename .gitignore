@@ -1,0 +1,38 @@
+﻿# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# .NET build output
+**/bin/
+**/obj/
+
+# .NET local secrets
+secrets.json
+
+# Angular / Node
+**/node_modules/
+**/.angular/
+**/dist/
+**/coverage/
+npm-debug.log*
+yarn-debug.log*
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Local configuration
+*.local.json
+**/appsettings.Development.json
+
+# Temporary and backup files
+AppDbContext.backup.txt
+for-claude-4c.txt
+
+# OS files
+.DS_Store
+Thumbs.db

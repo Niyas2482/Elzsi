@@ -1,0 +1,142 @@
+@if (loading()) { <p role="status">Loading bill…</p> }
+@else if (error()) { <div class="alert" role="alert">{{ error() }}</div><a class="btn" [routerLink]="[base(),'finance','bills']">Back to bills</a> }
+@else if (bill(); as b) {
+  <nav class="crumbs" aria-label="Breadcrumb"><a [routerLink]="[base(),'finance','bills']">Supplier bills</a> / {{ b.billNumber }}</nav>
+  <div class="page-head">
+    <div>
+      <h1>{{ b.billNumber }}</h1>
+      <p class="muted sub">{{ b.supplierName }} · Invoice {{ b.supplierInvoiceNumber }} · <a [routerLink]="[base(),'purchasing','orders',b.purchaseOrderId]">{{ b.poNumber }}</a></p>
+    </div>
+    <div class="head-actions">
+      @if (b.isOverdue) { <span class="flag">⚠ Overdue</span> }
+      <app-bill-badge [status]="b.status" />
+      @if (b.canEdit)    { <a class="btn" [routerLink]="[base(),'finance','bills',b.id,'edit']">Edit</a> }
+      @if (b.canPost)    { <button type="button" class="btn primary" [disabled]="busy()" (click)="post()">Post bill</button> }
+      @if (b.canDiscard) { <button type="button" class="btn danger"  [disabled]="busy()" (click)="discard()">Discard draft</button> }
+      @if (b.canPay && b.outstanding > 0) { <button type="button" class="btn primary" [disabled]="busy()" (click)="startPanel('pay')">Record payment</button> }
+      @if (b.canCancel)  { <button type="button" class="btn danger"  [disabled]="busy()" (click)="startPanel('cancel')">Cancel bill</button> }
+    </div>
+  </div>
+
+  @if (b.status === 'Cancelled') {
+    <div class="note">Cancelled by {{ b.cancelledByName || '–' }}: {{ b.cancelReason }}</div>
+  }
+  @if (b.status === 'Draft') { <div class="note">This bill is a draft. Post it to make it a payable.</div> }
+
+  @if (panel() === 'cancel') {
+    <div class="decision" role="group">
+      <strong>Cancel this bill</strong>
+      <p class="hint">Any payments must be cancelled first. The invoice number is freed.</p>
+      <div class="field">
+        <label for="creason">Reason (required)</label>
+        <textarea id="creason" rows="2" maxlength="500" [value]="cancelReason()" (input)="onVal(cancelReason.set.bind(cancelReason), $event)"></textarea>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn danger" [disabled]="busy()" (click)="confirmCancel()">Confirm cancellation</button>
+        <button type="button" class="btn" (click)="panel.set(null)">Back</button>
+      </div>
+    </div>
+  }
+
+  @if (panel() === 'pay') {
+    <div class="decision" role="group">
+      <strong>Record a payment</strong>
+      <p class="hint">Outstanding: <strong>{{ maxPay() | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong> to {{ b.supplierName }}</p>
+      <div class="grid2">
+        <div class="field"><label for="pamt">Amount (₹)</label>
+          <input id="pamt" type="number" min="0.01" step="0.01" inputmode="decimal" [value]="payAmount() ?? ''" (input)="onPayAmount($event)" />
+        </div>
+        <div class="field"><label for="pdate">Payment date</label>
+          <input id="pdate" type="date" [value]="payDate()" (change)="onVal(payDate.set.bind(payDate), $event)" />
+        </div>
+        <div class="field"><label for="pmode">Paid by</label>
+          <select id="pmode" (change)="onPayMode($event)">
+            @for (m of modes; track m.value) { <option [value]="m.value" [selected]="payMode() === m.value">{{ m.label }}</option> }
+          </select>
+        </div>
+        <div class="field"><label for="pref">Reference (optional)</label>
+          <input id="pref" type="text" maxlength="100" placeholder="UTR / cheque number" [value]="payRef()" (input)="onVal(payRef.set.bind(payRef), $event)" />
+        </div>
+        <div class="field span2"><label for="pnotes">Notes (optional)</label>
+          <input id="pnotes" type="text" maxlength="500" [value]="payNotes()" (input)="onVal(payNotes.set.bind(payNotes), $event)" />
+        </div>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn primary" [disabled]="busy()" (click)="confirmPay()">{{ busy() ? 'Saving…' : 'Post payment' }}</button>
+        <button type="button" class="btn" (click)="panel.set(null)">Cancel</button>
+      </div>
+    </div>
+  }
+
+  <section class="stats section" aria-label="Bill totals">
+    <div class="stat"><strong>{{ b.subTotal    | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Before GST</span></div>
+    <div class="stat"><strong>{{ b.taxTotal    | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>GST</span></div>
+    <div class="stat"><strong>{{ b.grandTotal  | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Bill total</span></div>
+    <div class="stat"><strong>{{ b.paidAmount  | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Paid</span></div>
+    <div class="stat" [class.warn]="b.isOverdue && b.outstanding > 0">
+      <strong>{{ b.outstanding | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Outstanding</span>
+    </div>
+  </section>
+
+  <section class="card section">
+    <dl class="facts">
+      <div><dt>Bill date</dt><dd>{{ b.billDate | date:'dd MMM yyyy' }}</dd></div>
+      <div><dt>Due date</dt><dd>{{ b.dueDate | date:'dd MMM yyyy' }}@if (b.isOverdue) { <span class="late"> ⚠ Overdue</span> }</dd></div>
+      <div><dt>Project</dt><dd>{{ b.projectCode }} · {{ b.projectName }}</dd></div>
+      <div><dt>Order</dt><dd><a [routerLink]="[base(),'purchasing','orders',b.purchaseOrderId]">{{ b.poNumber }}</a></dd></div>
+      @if (b.postedAt)  { <div><dt>Posted</dt><dd>{{ b.postedAt  | date:'dd MMM yyyy, hh:mm a' }}</dd></div> }
+      @if (b.notes)     { <div class="wide"><dt>Notes</dt><dd class="pre">{{ b.notes }}</dd></div> }
+    </dl>
+
+    <h2 class="card-title section">Lines</h2>
+    <div class="table-wrap">
+      <table class="data stack">
+        <thead><tr><th>Material</th><th class="num">Qty</th><th class="num">Billed price</th><th class="num">Order price</th><th class="num">GST</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          @for (l of b.lines; track l.id) {
+            <tr>
+              <td data-label="Material">{{ l.materialName }}<small class="muted block">{{ l.materialCode }}</small></td>
+              <td data-label="Qty"         class="num">{{ l.quantity  | number:'1.0-3' }} {{ l.unitCode }}</td>
+              <td data-label="Billed price" class="num">{{ l.unitPrice  | currency:'INR':'symbol':'1.2-4':'en-IN' }}</td>
+              <td data-label="Order price"  class="num">{{ l.orderPrice | currency:'INR':'symbol':'1.2-4':'en-IN' }}</td>
+              <td data-label="GST"          class="num">{{ l.taxPercent }}%</td>
+              <td data-label="Total"        class="num"><strong>{{ l.lineTotal | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card section">
+    <div class="titlebar">
+      <h2 class="card-title">Payments ({{ b.payments.length }})</h2>
+      @if (b.canPay && b.outstanding > 0) { <button type="button" class="btn primary" [disabled]="busy()" (click)="startPanel('pay')">Record payment</button> }
+    </div>
+    @if (!b.payments.length) { <p class="muted">No payments yet.</p> }
+    @else {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Payment</th><th>Date</th><th>Mode</th><th>Reference</th><th class="num">Amount</th><th>Status</th><th>By</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            @for (p of b.payments; track p.id) {
+              <tr>
+                <td data-label="Payment">{{ p.paymentNumber }}</td>
+                <td data-label="Date">{{ p.paymentDate | date:'dd MMM yyyy' }}</td>
+                <td data-label="Mode">{{ modeLabel(p.mode) }}</td>
+                <td data-label="Reference">{{ p.referenceNumber || '–' }}</td>
+                <td data-label="Amount" class="num"><strong>{{ p.amount | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></td>
+                <td data-label="Status">
+                  <span class="pill" [class.off]="p.status === 'Cancelled'">{{ p.status === 'Cancelled' ? '✖ Cancelled' : '✔ Posted' }}</span>
+                  @if (p.status === 'Cancelled' && p.cancelReason) { <small class="muted block">{{ p.cancelReason }}</small> }
+                </td>
+                <td data-label="By">{{ p.paidByName || '–' }}</td>
+                <td><button *ngIf="p.canCancel && b.canPay" type="button" class="link-btn" [disabled]="busy()" (click)="cancelPayment(p.id)">Cancel</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

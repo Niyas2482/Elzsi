@@ -1,0 +1,161 @@
+@if (loading()) {
+  <p role="status">Loading task…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" [routerLink]="[base(), 'tasks']" [queryParams]="listState.params">Back to tasks</a>
+} @else if (task(); as t) {
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a [routerLink]="[base(), 'tasks']" [queryParams]="listState.params">Tasks</a> /
+    @if (t.parentTaskId) {
+      <a [routerLink]="[base(), 'tasks', t.parentTaskId]">{{ t.parentTitle }}</a> /
+    }
+    <span>{{ t.title }}</span>
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ t.title }}</h1>
+      <p class="muted sub">
+        <a [routerLink]="[base(), 'projects', t.projectId]">{{ t.projectCode }} · {{ t.projectName }}</a>
+        @if (t.parentTaskId) { · Sub-task }
+      </p>
+    </div>
+    <div class="head-actions">
+      <app-task-badge kind="priority" [value]="t.priority" />
+      <app-task-badge kind="status" [value]="t.status" />
+      @if (t.canEdit) { <a class="btn" [routerLink]="[base(), 'tasks', t.id, 'edit']">Edit</a> }
+      @if (t.canDelete) { <button type="button" class="btn danger" [disabled]="busy()" (click)="remove()">Remove</button> }
+    </div>
+  </div>
+
+  @if (t.isOverdue) {
+    <div class="alert" role="alert">⚠ This task is overdue. It was due on {{ t.dueDate | date: 'dd MMM yyyy' }}.</div>
+  }
+
+  <section class="card progress-card" aria-label="Progress">
+    <div class="prog-top">
+      <strong>Progress</strong>
+      <app-progress-bar [value]="t.progressPercent" />
+    </div>
+
+    @if (t.subTaskCount > 0) {
+      <p class="hint">Worked out from {{ t.subTaskCount }} sub-task(s). {{ t.subTasksDone }} completed.</p>
+    }
+
+    @if (t.canUpdateProgress) {
+      <div class="prog-edit">
+        <div class="field">
+          <label for="progress">Update progress (%)</label>
+          <input id="progress" type="number" min="0" max="100" step="1" inputmode="numeric"
+                 [value]="progressValue()" (input)="onProgress($event)" />
+        </div>
+        <button type="button" class="btn primary" [disabled]="busy()" (click)="saveProgress()">Save progress</button>
+      </div>
+    }
+
+    @if (t.allowedNext.length > 0) {
+      <div class="actions-row" aria-label="Change status">
+        <strong>Next step</strong>
+        <span class="buttons">
+          @for (s of t.allowedNext; track s) {
+            <button type="button" class="btn" [class.primary]="s === 'Completed' || s === 'UnderReview'"
+                    [disabled]="busy()" (click)="changeStatus(s)">{{ actionLabel(t.status, s) }}</button>
+          }
+        </span>
+      </div>
+    } @else if (t.status === 'InProgress' && t.canUpdateProgress) {
+      <p class="hint">Set progress to 100% to send this task for review.</p>
+    }
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="Task sections">
+    <button type="button" role="tab" id="tab-overview" aria-controls="panel-overview"
+            [attr.aria-selected]="tab() === 'overview'" [class.active]="tab() === 'overview'"
+            (click)="tab.set('overview')">Overview</button>
+    @if (isMain()) {
+      <button type="button" role="tab" id="tab-subtasks" aria-controls="panel-subtasks"
+              [attr.aria-selected]="tab() === 'subtasks'" [class.active]="tab() === 'subtasks'"
+              (click)="tab.set('subtasks')">Sub-tasks ({{ subTasks().length }})</button>
+    }
+  </div>
+
+  @if (tab() === 'overview') {
+    <section class="card" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+      <dl class="facts">
+        <div>
+          <dt>{{ t.assigneeKind === 'Worker' ? 'Worker' : isMain() ? 'Manager' : 'Employee' }}</dt>
+          <dd>
+            {{ t.assigneeName || 'Not assigned yet' }}
+            @if (t.assigneeDetail) { <span class="muted">· {{ t.assigneeDetail }}</span> }
+          </dd>
+        </div>
+        <div><dt>Project</dt><dd>{{ t.projectCode }} · {{ t.projectName }}</dd></div>
+        <div><dt>Start date</dt><dd>{{ t.startDate ? (t.startDate | date: 'dd MMM yyyy') : '–' }}</dd></div>
+        <div><dt>Due date</dt><dd>{{ t.dueDate | date: 'dd MMM yyyy' }}</dd></div>
+        @if (t.completedAt) {
+          <div><dt>Completed</dt><dd>{{ t.completedAt | date: 'dd MMM yyyy, hh:mm a' }}</dd></div>
+        }
+        <div><dt>Created by</dt><dd>{{ t.createdByName || '–' }} on {{ t.createdAt | date: 'dd MMM yyyy' }}</dd></div>
+        @if (t.parentTaskId) {
+          <div class="wide">
+            <dt>Main task</dt>
+            <dd><a [routerLink]="[base(), 'tasks', t.parentTaskId]">{{ t.parentTitle }}</a></dd>
+          </div>
+        }
+        <div class="wide"><dt>Description</dt><dd>{{ t.description || 'No description.' }}</dd></div>
+      </dl>
+    </section>
+  } @else {
+    <section class="card" role="tabpanel" id="panel-subtasks" aria-labelledby="tab-subtasks">
+      @if (t.canAddSubTask) {
+        <div class="add-row">
+          <a class="btn primary" [routerLink]="[base(), 'tasks', 'new']" [queryParams]="{ parentTaskId: t.id }">+ Add sub-task</a>
+        </div>
+      }
+
+      @if (subTasks().length === 0) {
+        <p class="muted">No sub-tasks yet. Break this task into smaller pieces and give each one to a worker or employee.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="data stack">
+            <thead>
+              <tr>
+                <th>Sub-task</th><th>Assigned to</th><th>Due</th><th>Progress</th><th>Status</th><th>Update progress</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of subTasks(); track s.id) {
+                <tr>
+                  <td data-label="Sub-task" class="wrap"><a [routerLink]="[base(), 'tasks', s.id]">{{ s.title }}</a></td>
+                  <td data-label="Assigned to">
+                    {{ s.assigneeName || 'Not assigned' }}
+                    @if (s.assigneeDetail) { <small class="muted block">{{ s.assigneeDetail }}</small> }
+                  </td>
+                  <td data-label="Due">
+                    {{ s.dueDate | date: 'dd MMM yyyy' }}
+                    @if (s.isOverdue) { <small class="late block">⚠ Overdue</small> }
+                  </td>
+                  <td data-label="Progress"><app-progress-bar [value]="s.progressPercent" /></td>
+                  <td data-label="Status"><app-task-badge kind="status" [value]="s.status" /></td>
+                  <td data-label="Update progress">
+                    @if (s.canUpdateProgress) {
+                      <span class="inline">
+                        <input #pg class="mini" type="number" min="0" max="100" step="1" inputmode="numeric"
+                               [value]="s.progressPercent" [attr.aria-label]="'Progress for ' + s.title" />
+                        <button type="button" class="link-btn" [disabled]="busy()" (click)="saveSubProgress(s, pg)">Save</button>
+                      </span>
+                    } @else {
+                      <span class="muted">–</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+}
+
+<app-confirm-dialog />

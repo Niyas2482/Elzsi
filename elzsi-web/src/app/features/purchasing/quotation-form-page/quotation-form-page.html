@@ -1,0 +1,112 @@
+<a class="back" [routerLink]="backLink()">← Back to request</a>
+<div class="page-head">
+  <h1>{{ isEdit() ? 'Edit quotation' : 'Record a quotation' }}</h1>
+  @if (request(); as r) { <span class="muted">{{ r.prNumber }} · {{ r.projectCode }}</span> }
+</div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" (submit)="$event.preventDefault()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+      </div>
+    }
+    @if (request(); as r) {
+      @if (r.status !== 'Approved') { <div class="note">Quotations can only be recorded and changed while the request is approved and not yet ordered. This request is {{ r.status }}.</div> }
+    }
+
+    <div class="grid2">
+      <div class="field">
+        <label for="supplier">Supplier</label>
+        @if (isEdit()) {
+          <p class="fixed">{{ quotation()!.supplierName }}</p>
+        } @else {
+          <select id="supplier" (change)="onSupplier($event)" [attr.aria-invalid]="submitted() && problems().supplier ? true : null">
+            <option value="0" [selected]="!supplierId()">Select supplier</option>
+            @for (s of suppliers(); track s.id) {
+              <option [value]="s.id" [disabled]="taken().includes(s.id)" [selected]="supplierId() === s.id">{{ s.name }}{{ taken().includes(s.id) ? ' (already quoted)' : '' }}</option>
+            }
+          </select>
+          @if (submitted() && problems().supplier; as m) { <small class="err">{{ m }}</small> }
+        }
+      </div>
+
+      <div class="field">
+        <label for="qdate">Quotation date</label>
+        <input id="qdate" type="date" [max]="today" [value]="quotationDate()" (change)="onDate($event)" [attr.aria-invalid]="submitted() && problems().date ? true : null" />
+        @if (submitted() && problems().date; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="valid">Valid until (optional)</label>
+        <input id="valid" type="date" [min]="quotationDate()" [value]="validUntil()" (change)="onValid($event)" />
+        @if (submitted() && problems().valid; as m) { <small class="err">{{ m }}</small> }
+        @else { <small class="hint">An expired quotation cannot be selected or ordered.</small> }
+      </div>
+
+      <div class="field">
+        <label for="delivery">Delivery (days, optional)</label>
+        <input id="delivery" type="number" min="0" max="365" step="1" inputmode="numeric" [value]="delivery() ?? ''" (input)="onDelivery($event)" />
+        @if (submitted() && problems().delivery; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="terms">Payment terms (days)</label>
+        <input id="terms" type="number" min="0" max="365" step="1" inputmode="numeric" [value]="terms() ?? ''" (input)="onTerms($event)" />
+        @if (submitted() && problems().terms; as m) { <small class="err">{{ m }}</small> }
+        @else { <small class="hint">Left empty, the supplier's default is used.</small> }
+      </div>
+
+      <div class="field span2">
+        <label for="notes">Notes (optional)</label>
+        <input id="notes" type="text" maxlength="500" [value]="notes()" (input)="onNotes($event)" />
+      </div>
+    </div>
+
+    <h2 class="card-title section">Prices</h2>
+    <p class="hint">Tick each line the supplier quoted and enter the price per unit before GST. The supplier may quote only some lines.</p>
+    @if (submitted() && problems().list; as m) { <p class="err">{{ m }}</p> }
+
+    <table class="editor">
+      <thead><tr><th></th><th>Material</th><th>Quantity</th><th>Price per unit (₹)</th><th>GST %</th><th>Line total</th></tr></thead>
+      <tbody>
+        @for (r of rows(); track r.lineId; let i = $index) {
+          <tr [class.off]="!r.include">
+            <td class="chk"><input type="checkbox" [checked]="r.include" (change)="onInclude(i, $event)" [attr.aria-label]="'Quote ' + r.name" /></td>
+            <td data-label="Material">{{ r.name }}<span class="hint block">{{ r.code }}</span></td>
+            <td data-label="Quantity">{{ r.qty }} {{ r.unit }}</td>
+            <td data-label="Price per unit (₹)">
+              <input type="number" min="0" step="any" inputmode="decimal" [disabled]="!r.include" [value]="r.price ?? ''" (input)="onPrice(i, $event)" [attr.aria-label]="'Price of ' + r.name" />
+              @if (r.include && submitted() && problems().rows[i]?.['price']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="GST %">
+              <input type="number" min="0" max="100" step="any" inputmode="decimal" [disabled]="!r.include" [value]="r.tax ?? ''" (input)="onTax(i, $event)" [attr.aria-label]="'GST of ' + r.name" />
+              @if (r.include && submitted() && problems().rows[i]?.['tax']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="Line total">
+              @if (calc(r); as c) { <strong>{{ c.total | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</strong> } @else { <span class="muted">–</span> }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <div class="sumbar">
+      <span>{{ totals().count }} of {{ rows().length }} lines</span>
+      <span>Before GST {{ totals().sub | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</span>
+      <span>GST {{ totals().tax | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</span>
+      <span>Total {{ totals().total | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }}</span>
+    </div>
+    <p class="hint">The server calculates the final amounts, rounding each line to 2 decimals.</p>
+
+    <div class="actions-row">
+      <button type="button" class="btn primary" [disabled]="saving()" (click)="save()">{{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Record quotation' }}</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

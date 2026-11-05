@@ -1,0 +1,87 @@
+<div class="page-head">
+  <h1>Deployment guide</h1>
+  <p class="muted sub">How to publish ELZSI to a Windows server with IIS.</p>
+</div>
+
+<section class="card">
+  <h2 class="card-title">Prerequisites</h2>
+  <ul class="guide-list">
+    <li>Windows Server 2019/2022 (or Windows 10/11 for a test deployment)</li>
+    <li>IIS enabled — turn on via "Turn Windows features on or off"</li>
+    <li><a href="https://dotnet.microsoft.com/download" target="_blank" rel="noopener">ASP.NET Core Hosting Bundle (.NET 10)</a> installed on the server</li>
+    <li>SQL Server 2019+ or SQL Server Express</li>
+    <li>Node.js 20+ on the <strong>build machine</strong> (not needed on the server)</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Step 1 — Build the Angular app (on your dev machine)</h2>
+  <pre class="code-block">cd C:\Users\moham\src\Elzsi\Elzsi-web
+npm run build -- --configuration production</pre>
+  <p class="hint">Output goes to <code>dist/elzsi-web/browser/</code>.</p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Step 2 — Publish the API (on your dev machine)</h2>
+  <pre class="code-block">cd C:\Users\moham\src\Elzsi\Elzsi.Api
+dotnet publish -c Release -o C:\Publish\ElzsiApi</pre>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Step 3 — Copy Angular files into wwwroot</h2>
+  <pre class="code-block">robocopy "C:\Users\moham\src\Elzsi\Elzsi-web\dist\elzsi-web\browser" ^
+         "C:\Publish\ElzsiApi\wwwroot" /E /IS</pre>
+  <p class="hint">The API serves the Angular app as static files. Both live in the same folder.</p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Step 4 — Set environment variables on the server</h2>
+  <p class="hint">Open Command Prompt as Administrator and run:</p>
+  <pre class="code-block">setx ASPNETCORE_ENVIRONMENT "Production" /M
+setx Jwt__Key "your-secret-key-minimum-32-characters" /M
+setx ConnectionStrings__Default "Server=.;Database=ElzsiDb;Integrated Security=True;TrustServerCertificate=True;" /M
+setx Email__SmtpHost "smtp.your-provider.com" /M
+setx Email__Username "noreply@your-domain.com" /M
+setx Email__Password "your-smtp-password" /M</pre>
+  <p class="hint">Restart IIS after: <code>iisreset</code></p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Step 5 — Create the IIS website</h2>
+  <ol class="steps-list">
+    <li>Open <strong>IIS Manager</strong> (search for it in Start).</li>
+    <li>Right-click <strong>Sites</strong> → <strong>Add Website</strong>.</li>
+    <li>Site name: <code>ELZSI</code></li>
+    <li>Physical path: <code>C:\Publish\ElzsiApi</code></li>
+    <li>Port: <code>80</code> (or <code>443</code> if you have an SSL certificate)</li>
+    <li>Application pool: set to <strong>No Managed Code</strong></li>
+    <li>Click OK.</li>
+  </ol>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Step 6 — Run database migrations</h2>
+  <p class="hint">Run once on the server (or from your dev machine pointing at the production DB):</p>
+  <pre class="code-block">cd C:\Publish\ElzsiApi
+dotnet Elzsi.Api.dll migrate</pre>
+  <p class="hint">Or from dev machine with production connection string set temporarily in User Secrets.</p>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Step 7 — Verify</h2>
+  <ul class="guide-list">
+    <li>Open <a href="http://localhost/health" target="_blank" rel="noopener">http://localhost/health</a> — should return <code>Healthy</code>.</li>
+    <li>Open <a href="http://localhost" target="_blank" rel="noopener">http://localhost</a> — the ELZSI login page should appear.</li>
+    <li>Sign in with your admin credentials and check the System status page.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Troubleshooting</h2>
+  <dl class="facts">
+    <div><dt>502 Bad Gateway</dt><dd>The .NET Hosting Bundle is not installed, or the app pool is wrong. Set app pool to "No Managed Code".</dd></div>
+    <div><dt>500 Internal Server Error</dt><dd>Check <code>C:\Publish\ElzsiApi\logs\stdout*.log</code>. Enable stdout logging in <code>web.config</code> temporarily.</dd></div>
+    <div><dt>Cannot connect to SQL Server</dt><dd>Verify the connection string in environment variables. Make sure SQL Server is running and allows connections.</dd></div>
+    <div><dt>Login works but pages are blank</dt><dd>Angular routing needs a URL rewrite rule. Make sure <code>web.config</code> has the AspNetCore handler covering all routes.</dd></div>
+  </dl>
+</section>

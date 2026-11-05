@@ -1,0 +1,130 @@
+<a class="back" [routerLink]="[base(), 'inventory', 'movements']">← Back to movements</a>
+<div class="page-head"><h1>New stock movement</h1></div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (banner()) { <div class="alert" role="alert">{{ banner() }}</div> }
+
+    @if (noMaterials()) {
+      <div class="note" role="status">
+        There are no active materials yet.
+        @if (canMaster()) { <a [routerLink]="[base(), 'inventory', 'materials', 'new']">Add a material first</a>. } @else { Ask an admin to add one. }
+      </div>
+    }
+    @if (noStores()) {
+      <div class="note" role="status">
+        There is no store you can use for this kind of movement.
+        @if (canMaster()) { <a [routerLink]="[base(), 'inventory', 'setup']">Add a store in Setup</a>. } @else { Ask an admin to add a project store. }
+      </div>
+    }
+
+    <div class="grid2">
+      <div class="field">
+        <label for="type">What is happening?</label>
+        <select id="type" formControlName="movementType">
+          @for (t of types(); track t) { <option [value]="t">{{ label(t) }}</option> }
+        </select>
+        <small class="hint">{{ help() }}</small>
+      </div>
+
+      @if (v().movementType === 'Adjustment') {
+        <div class="field">
+          <label for="direction">Is there too much or too little?</label>
+          <select id="direction" formControlName="direction">
+            <option value="surplus">Surplus: add stock</option>
+            <option value="shortage">Shortage: remove stock</option>
+          </select>
+        </div>
+      }
+
+      <div class="field" [class.span2]="v().movementType !== 'Adjustment'">
+        <label for="materialId">Material</label>
+        <select id="materialId" formControlName="materialId" [attr.aria-invalid]="shown('materialId') && problems()['materialId'] ? true : null">
+          <option [ngValue]="0">Select material</option>
+          @for (m of materials(); track m.id) { <option [ngValue]="m.id">{{ m.name }} ({{ m.materialCode }}) · {{ m.unitCode }}</option> }
+        </select>
+        @if (shown('materialId') && problems()['materialId']; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      @if (rules().source) {
+        <div class="field">
+          <label for="sourceLocationId">{{ rules().sourceLabel }}</label>
+          <select id="sourceLocationId" formControlName="sourceLocationId" [attr.aria-invalid]="shown('sourceLocationId') && problems()['sourceLocationId'] ? true : null">
+            <option [ngValue]="0">Select store</option>
+            @for (l of storeOptions(); track l.id) { <option [ngValue]="l.id">{{ l.name }}{{ l.projectCode ? ' · ' + l.projectCode : '' }}</option> }
+          </select>
+          @if (shown('sourceLocationId') && problems()['sourceLocationId']; as m) { <small class="err">{{ m }}</small> }
+          @else if (available() !== null && material(); as mat) {
+            <small class="hint">Available here: <strong>{{ available() | number: '1.0-3' }}</strong> {{ mat.unitCode }}</small>
+          }
+        </div>
+      }
+
+      @if (rules().destination) {
+        <div class="field">
+          <label for="destinationLocationId">{{ rules().destinationLabel }}</label>
+          <select id="destinationLocationId" formControlName="destinationLocationId" [attr.aria-invalid]="shown('destinationLocationId') && problems()['destinationLocationId'] ? true : null">
+            <option [ngValue]="0">Select store</option>
+            @for (l of storeOptions(); track l.id) { <option [ngValue]="l.id">{{ l.name }}{{ l.projectCode ? ' · ' + l.projectCode : '' }}</option> }
+          </select>
+          @if (shown('destinationLocationId') && problems()['destinationLocationId']; as m) { <small class="err">{{ m }}</small> }
+        </div>
+      }
+
+      @if (issueNeedsProject()) {
+        <div class="field">
+          <label for="projectId">Project the material is issued to</label>
+          <select id="projectId" formControlName="projectId" [attr.aria-invalid]="shown('projectId') && problems()['projectId'] ? true : null">
+            <option [ngValue]="0">Select project</option>
+            @for (p of projects(); track p.id) { <option [ngValue]="p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+          </select>
+          @if (shown('projectId') && problems()['projectId']; as m) { <small class="err">{{ m }}</small> }
+        </div>
+      } @else if (impliedProject(); as code) {
+        <div class="field">
+          <label>Project</label>
+          <p class="fixed">{{ code }} <span class="muted">(the project of this store)</span></p>
+        </div>
+      }
+
+      <div class="field">
+        <label for="quantity">Quantity{{ material() ? ' (' + material()!.unitCode + ')' : '' }}</label>
+        <input id="quantity" type="number" min="0" step="any" inputmode="decimal" formControlName="quantity"
+               [attr.aria-invalid]="shown('quantity') && problems()['quantity'] ? true : null" />
+        @if (shown('quantity') && problems()['quantity']; as m) { <small class="err">{{ m }}</small> }
+        @else if (material(); as mat) { <small class="hint">{{ mat.unitDecimals === 0 ? 'Whole numbers only.' : 'Up to ' + mat.unitDecimals + ' decimal place(s).' }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="transactionDate">Date</label>
+        <input id="transactionDate" type="date" formControlName="transactionDate" [max]="today" [attr.min]="minDate()"
+               [attr.aria-invalid]="shown('transactionDate') && problems()['transactionDate'] ? true : null" />
+        @if (shown('transactionDate') && problems()['transactionDate']; as m) { <small class="err">{{ m }}</small> }
+        @else if (!canAdjust()) { <small class="hint">Today or the last 7 days.</small> }
+      </div>
+
+      <div class="field">
+        <label for="reference">Reference (optional)</label>
+        <input id="reference" formControlName="reference" maxlength="100" autocomplete="off" placeholder="For example a challan number" />
+      </div>
+
+      <div class="field span2">
+        <label for="reason">{{ v().movementType === 'Adjustment' ? 'Reason (required)' : 'Note (optional)' }}</label>
+        <textarea id="reason" rows="2" maxlength="500" formControlName="reason"
+                  [attr.aria-invalid]="shown('reason') && problems()['reason'] ? true : null"></textarea>
+        @if (shown('reason') && problems()['reason']; as m) { <small class="err">{{ m }}</small> }
+      </div>
+    </div>
+
+    <p class="hint rule">A saved movement can never be edited. A mistake is corrected by reversing it, with a reason.</p>
+
+    <div class="actions">
+            <button type="submit" class="btn primary" [disabled]="saving() || noMaterials() || noStores()">{{ saving() ? 'Saving…' : 'Save movement' }}</button>
+      <a class="btn" [routerLink]="[base(), 'inventory', 'movements']">Cancel</a>
+    </div>
+  </form>
+}

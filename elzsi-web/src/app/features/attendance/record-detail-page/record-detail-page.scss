@@ -1,0 +1,18 @@
+.sub { margin: 4px 0 0; }
+.block { margin-top: 16px; }
+.block h2 { margin: 0 0 8px; font-size: 18px; color: var(--navy); }
+.block .hint { margin: 0 0 14px; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; margin: 0; }
+.facts div { min-width: 0; }
+.facts .wide { grid-column: 1 / -1; }
+dt { font-size: 13px; color: var(--muted); font-weight: 600; }
+dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
+.actions { display: flex; gap: 12px; margin-top: 20px; }
+.wrap { white-space: normal; min-width: 200px; }
+
+@media (max-width: 760px) {
+  .actions .btn { width: 100%; }
+  .wrap { min-width: 0; }
+}

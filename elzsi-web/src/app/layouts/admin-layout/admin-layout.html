@@ -1,0 +1,80 @@
+<div class="shell" [class.menu-open]="menuOpen()">
+  <button type="button" class="menu-toggle" aria-label="Toggle menu" (click)="toggleMenu()">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+      <path [attr.d]="menuOpen() ? icons.close : icons.menu" />
+    </svg>
+  </button>
+
+  <nav class="sidebar" [class.open]="menuOpen()">
+    <div class="sidebar-logo">
+      <span class="logo-text">ELZSI</span>
+      <small class="logo-sub">ADMIN PANEL</small>
+    </div>
+
+    <ul class="nav-list" role="list">
+      <li><a routerLink="/admin/dashboard" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.dashboard" /></svg>Dashboard
+      </a></li>
+      <li><a routerLink="/admin/projects" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.projects" /></svg>Projects
+      </a></li>
+      <li><a routerLink="/admin/clients" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.subcontractors" /></svg>Clients
+      </a></li>
+      <li><a routerLink="/admin/managers" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.managers" /></svg>Managers
+      </a></li>
+      <li><a routerLink="/admin/workers" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.workers" /></svg>Workers
+      </a></li>
+      <li><a routerLink="/admin/trades" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.trades" /></svg>Trades
+      </a></li>
+      <li><a routerLink="/admin/tasks" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.tasks" /></svg>Tasks
+      </a></li>
+      <li><a routerLink="/admin/attendance" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.attendance" /></svg>Attendance
+      </a></li>
+      <li><a routerLink="/admin/site-reports" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.sitereports" /></svg>Site reports
+      </a></li>
+      <li><a routerLink="/admin/subcontractors" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.subcontractors" /></svg>Subcontractors
+      </a></li>
+      <li><a routerLink="/admin/inventory" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.inventory" /></svg>Inventory
+      </a></li>
+      <li><a routerLink="/admin/purchasing" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.purchasing" /></svg>Purchasing
+      </a></li>
+      <li><a routerLink="/admin/finance" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.finance" /></svg>Finance
+      </a></li>
+      <li><a routerLink="/admin/finance/petty-cash" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.pettycash" /></svg>Petty cash
+      </a></li>
+      <li><a routerLink="/admin/audit-log" routerLinkActive="active" (click)="closeMenu()">
+        <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><path [attr.d]="icons.audit" /></svg>Audit log
+      </a></li>
+    </ul>
+  </nav>
+
+  <div class="main-wrap">
+    <header class="topbar">
+      <span class="topbar-title">{{ user()?.organizationName }}</span>
+      <div class="topbar-right">
+        <app-notification-bell />
+        <span class="topbar-user">{{ user()?.fullName }}</span>
+        <button type="button" class="link-btn" (click)="logout()">Sign out</button>
+      </div>
+    </header>
+    <main class="page-content">
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (menuOpen()) {
+    <div class="sidebar-backdrop" (click)="closeMenu()"></div>
+  }
+</div>

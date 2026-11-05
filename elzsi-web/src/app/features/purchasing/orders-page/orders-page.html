@@ -1,0 +1,81 @@
+<div class="page-head">
+  <div>
+    <h1>Purchasing</h1>
+    @if (list.loaded()) { <p class="muted sub">{{ list.total() }} {{ list.total() === 1 ? 'order' : 'orders' }}{{ hasFilters() ? ' found' : '' }}</p> }
+  </div>
+</div>
+
+<app-purchasing-tabs />
+
+<section class="card">
+  <div class="toolbar">
+    <div class="field search">
+      <label for="search">Search</label>
+      <input id="search" type="search" maxlength="100" placeholder="Order, request, supplier or project" [value]="list.searchText()" (input)="list.onSearch($event)" />
+    </div>
+    <div class="field">
+      <label for="project">Project</label>
+      <select id="project" (change)="list.setFilter('projectId', $event)">
+        <option value="" [selected]="!list.query().projectId">All projects</option>
+        @for (p of projects(); track p.id) { <option [value]="p.id" [selected]="list.query().projectId === p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Status</label>
+      <select id="status" (change)="list.setFilter('status', $event)">
+        <option value="" [selected]="!list.query().status">All statuses</option>
+        @for (s of statuses; track s) { <option [value]="s" [selected]="list.query().status === s">{{ statusLabel(s) }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="sort">Sort by</label>
+      <select id="sort" (change)="list.setFilter('sort', $event)">
+        @for (o of sortOptions; track o.value) { <option [value]="o.value" [selected]="list.query().sort === o.value">{{ o.text }}</option> }
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" [checked]="list.query().overdue" (change)="list.setFlag('overdue', $event)" /> Overdue deliveries only</label>
+    @if (hasFilters()) { <button type="button" class="link-btn" (click)="list.clear(['search', 'projectId', 'status', 'overdue'])">Clear filters</button> }
+  </div>
+
+  @if (list.error()) {
+    <div class="alert" role="alert">{{ list.error() }} <button type="button" class="link-btn" (click)="list.retry()">Try again</button></div>
+  } @else if (!list.loaded()) {
+    <p class="state" role="status">Loading orders…</p>
+  } @else if (list.items().length === 0) {
+    <div class="state">
+      @if (hasFilters()) {
+        <p>No orders match your search or filters.</p>
+        <button type="button" class="btn" (click)="list.clear(['search', 'projectId', 'status', 'overdue'])">Clear filters</button>
+      } @else {
+        <p>No purchase orders yet. Orders are created from an approved purchase request.</p>
+        @if (canManage()) { <a class="btn primary" [routerLink]="[base(), 'purchasing', 'requests']" [queryParams]="{ status: 'Approved' }">Open approved requests</a> }
+      }
+    </div>
+  } @else {
+    <div class="table-wrap" [class.dim]="list.loading()">
+      <table class="data stack">
+        <thead><tr><th>Order</th><th>Supplier</th><th>Project</th><th>Ordered</th><th>Expected</th><th>Received</th><th class="num">Total</th><th>Status</th></tr></thead>
+        <tbody>
+          @for (o of list.items(); track o.id) {
+            <tr>
+              <td data-label="Order"><a [routerLink]="[base(), 'purchasing', 'orders', o.id]">{{ o.poNumber }}</a><small class="muted block">{{ o.prNumber }}</small></td>
+              <td data-label="Supplier">{{ o.supplierName }}</td>
+              <td data-label="Project">{{ o.projectCode }}</td>
+              <td data-label="Ordered">{{ o.orderDate | date: 'dd MMM yyyy' }}</td>
+              <td data-label="Expected">
+                @if (o.expectedDeliveryDate) { {{ o.expectedDeliveryDate | date: 'dd MMM yyyy' }} } @else { <span class="muted">–</span> }
+                @if (o.isOverdue) { <small class="late block">⚠ Overdue</small> }
+              </td>
+              <td data-label="Received">{{ o.fullyReceivedLines }} of {{ o.lineCount }} lines</td>
+              <td data-label="Total" class="num">
+                @if (o.pricesHidden) { <span class="muted">–</span> } @else { {{ o.grandTotal | currency: 'INR' : 'symbol' : '1.2-2' : 'en-IN' }} }
+              </td>
+              <td data-label="Status"><app-purchasing-badge kind="order" [value]="o.status" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="list.query().page" [pageSize]="20" [total]="list.total()" (pageChange)="list.goPage($event)" />
+  }
+</section>

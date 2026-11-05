@@ -1,0 +1,84 @@
+<a class="back" [routerLink]="[base(), 'purchasing', 'orders', order()?.id ?? '']">← Back to order</a>
+<div class="page-head">
+  <h1>Receive goods</h1>
+  @if (order(); as o) { <span class="muted">{{ o.poNumber }} · {{ o.supplierName }} · {{ o.projectCode }}</span> }
+</div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" (submit)="$event.preventDefault()" novalidate>
+    @if (banner()) { <div class="alert" role="alert">{{ banner() }}</div> }
+    @if (blocked(); as b) { <div class="note">{{ b }}</div> }
+    <p class="hint intro">Enter what arrived on each line. <strong>Accepted</strong> goods go into stock. <strong>Rejected</strong> goods are recorded with a reason and do not. Leave a line empty if nothing arrived for it.</p>
+
+    <div class="grid2">
+      <div class="field">
+        <label for="store">Store the goods went into</label>
+        <select id="store" (change)="onLocation($event)" [attr.aria-invalid]="submitted() && problems().store ? true : null">
+          <option value="0" [selected]="!locationId()">Select store</option>
+          @for (l of storeOptions(); track l.id) { <option [value]="l.id" [selected]="locationId() === l.id">{{ l.name }}{{ l.locationType === 'Warehouse' ? ' (warehouse)' : '' }}</option> }
+        </select>
+        @if (submitted() && problems().store; as m) { <small class="err">{{ m }}</small> }
+        @else if (storeOptions().length === 0) { <small class="err">This project has no store. Ask an admin to add one in Inventory setup.</small> }
+        @else if (!canWarehouse()) { <small class="hint">You receive into your project store.</small> }
+      </div>
+
+      <div class="field">
+        <label for="date">Receipt date</label>
+        <input id="date" type="date" [min]="minDate()" [max]="today" [value]="receiptDate()" (change)="onDate($event)" [attr.aria-invalid]="submitted() && problems().date ? true : null" />
+        @if (submitted() && problems().date; as m) { <small class="err">{{ m }}</small> }
+      </div>
+
+      <div class="field">
+        <label for="dn">Delivery note number (optional)</label>
+        <input id="dn" type="text" maxlength="100" autocomplete="off" [value]="deliveryNote()" (input)="onNote($event)" placeholder="The supplier's challan number" />
+      </div>
+
+      <div class="field">
+        <label for="notes">Notes (optional)</label>
+        <input id="notes" type="text" maxlength="500" [value]="notes()" (input)="onNotes($event)" />
+      </div>
+    </div>
+
+    <div class="titlebar section">
+      <h2 class="card-title">Lines</h2>
+      <button type="button" class="btn" (click)="fillAll()">Everything still expected arrived</button>
+    </div>
+    @if (submitted() && problems().list; as m) { <p class="err">{{ m }}</p> }
+
+    <table class="editor">
+      <thead><tr><th>Material</th><th>Ordered / received</th><th>Still expected</th><th>Accepted</th><th>Rejected</th><th>Reason for rejection</th></tr></thead>
+      <tbody>
+        @for (r of rows(); track r.lineId; let i = $index) {
+          <tr [class.off]="r.remaining <= 0">
+            <td data-label="Material">{{ r.name }}<span class="hint block">{{ r.code }}</span></td>
+            <td data-label="Ordered / received">{{ r.ordered | number: '1.0-3' }} / {{ r.received | number: '1.0-3' }} {{ r.unit }}</td>
+            <td data-label="Still expected"><strong>{{ r.remaining | number: '1.0-3' }}</strong> {{ r.unit }}@if (r.remaining <= 0) { <span class="hint block">Fully received</span> }</td>
+            <td data-label="Accepted">
+              <input type="number" min="0" step="any" inputmode="decimal" [disabled]="r.remaining <= 0" [value]="r.acc ?? ''" (input)="onAcc(i, $event)" [attr.aria-label]="'Accepted ' + r.name" />
+              @if (submitted() && problems().rows[i]?.['acc']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="Rejected">
+              <input type="number" min="0" step="any" inputmode="decimal" [value]="r.rej ?? ''" (input)="onRej(i, $event)" [attr.aria-label]="'Rejected ' + r.name" />
+              @if (submitted() && problems().rows[i]?.['rej']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+            <td data-label="Reason for rejection">
+              <input type="text" maxlength="300" [disabled]="!(r.rej && r.rej > 0)" [value]="r.reason" (input)="onReason(i, $event)" [attr.aria-label]="'Reason for ' + r.name" />
+              @if (submitted() && problems().rows[i]?.['reason']; as m) { <span class="cell-err">{{ m }}</span> }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <p class="hint">A saved receipt can only be undone by an admin cancelling it, and only while the received stock has not been used.</p>
+
+    <div class="actions-row">
+      <button type="button" class="btn primary" [disabled]="saving() || !!blocked()" (click)="save()">{{ saving() ? 'Saving…' : 'Post the receipt' }}</button>
+      <a class="btn" [routerLink]="[base(), 'purchasing', 'orders', order()?.id ?? '']">Cancel</a>
+    </div>
+  </form>
+}

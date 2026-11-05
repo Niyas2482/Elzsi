@@ -1,0 +1,107 @@
+@if (loading()) { <p role="status">Loading…</p> }
+@else if (error()) { <div class="alert" role="alert">{{ error() }}</div><a class="btn" [routerLink]="[base(),'finance','petty-cash']">Back</a> }
+@else if (ledger(); as led) {
+  <nav class="crumbs"><a [routerLink]="[base(),'finance','petty-cash']">Petty cash</a> / {{ led.account.name }}</nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ led.account.name }}</h1>
+      <p class="muted sub">{{ led.account.accountNumber }} · {{ led.account.projectCode }}</p>
+    </div>
+    <div class="head-actions">
+      <span class="pill" [class.off]="!led.account.isActive">{{ led.account.isActive ? '✔ Active' : '✖ Inactive' }}</span>
+      @if (canManage()) { <a class="btn" [routerLink]="[base(),'finance','petty-cash',led.account.id,'edit']">Edit</a> }
+      @if (led.account.canFund)       { <button type="button" class="btn"         [disabled]="busy()" (click)="openPanel('fund')">Fund float</button> }
+      @if (led.account.canExpense)    { <button type="button" class="btn primary"  [disabled]="busy()" (click)="openPanel('expense')">Record expense</button> }
+      @if (led.account.canReplenish)  { <button type="button" class="btn"         [disabled]="busy()" (click)="openPanel('replenish')">Request replenishment</button> }
+    </div>
+  </div>
+
+  <section class="stats section" aria-label="Account summary">
+    <div class="stat"><strong>{{ led.account.currentBalance | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Current balance</span></div>
+    <div class="stat"><strong>{{ led.account.openingBalance | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Opening</span></div>
+    <div class="stat"><strong>{{ led.totalFunded | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Total funded</span></div>
+    <div class="stat"><strong>{{ led.totalSpent  | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Total spent</span></div>
+    <div class="stat"><strong>{{ led.totalReplenished | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Replenished</span></div>
+  </section>
+
+  @if (panel()) {
+    <div class="decision" role="group">
+      @if (panel() === 'fund')       { <strong>Fund this float (top up)</strong> }
+      @if (panel() === 'expense')    { <strong>Record a cash expense</strong> }
+      @if (panel() === 'replenish')  { <strong>Request replenishment</strong><p class="hint">You are asking admin to refill the float. The balance does not change until the admin approves.</p> }
+      @if (panel() === 'decide')     { <strong>Decide replenishment</strong> }
+
+      @if (panel() !== 'decide') {
+        <div class="grid2">
+          <div class="field"><label>Date</label><input type="date" [max]="fDate()" [value]="fDate()" (change)="onDate($event)" /></div>
+          <div class="field"><label>Amount (₹)</label><input type="number" min="0.01" step="0.01" inputmode="decimal" [value]="fAmount() ?? ''" (input)="onAmount($event)" /></div>
+          <div class="field span2"><label>Description</label><input type="text" maxlength="500" [value]="fDesc()" (input)="onDesc($event)" /></div>
+          @if (panel() === 'fund' || panel() === 'expense') {
+            <div class="field"><label>Reference (optional)</label><input type="text" maxlength="100" [value]="fRef()" (input)="onRef($event)" placeholder="Cheque / UTR" /></div>
+          }
+          @if (panel() === 'expense') {
+            <div class="field"><label>Voucher number (optional)</label><input type="text" maxlength="100" [value]="fVoucher()" (input)="onVoucher($event)" /></div>
+          }
+        </div>
+      } @else {
+        <div class="field">
+          <label class="check"><input type="radio" name="dec" [checked]="fApprove()" (change)="fApprove.set(true)" /> Approve</label>
+          <label class="check"><input type="radio" name="dec" [checked]="!fApprove()" (change)="fApprove.set(false)" /> Reject</label>
+        </div>
+        <div class="field"><label>Note {{ fApprove() ? '(optional)' : '(required)' }}</label>
+          <textarea rows="2" maxlength="500" [value]="fNote()" (input)="onNote($event)"></textarea>
+        </div>
+      }
+
+      <div class="inline-form">
+        <button type="button" class="btn primary" [disabled]="busy()" (click)="submit()">{{ busy() ? 'Saving…' : 'Save' }}</button>
+        <button type="button" class="btn" (click)="panel.set(null)">Cancel</button>
+      </div>
+    </div>
+  }
+
+  <section class="card section">
+    <h2 class="card-title">Transaction ledger ({{ led.transactions.length }})</h2>
+    @if (!led.account.notes) {} @else { <p class="hint">{{ led.account.notes }}</p> }
+    @if (!led.transactions.length) { <p class="muted">No transactions yet.</p> }
+    @else {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Date</th><th>Type</th><th>Description</th><th>Reference</th><th class="num">Amount</th><th class="num">Balance</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (tx of led.transactions; track tx.id) {
+              <tr>
+                <td data-label="Date">{{ tx.transactionDate | date:'dd MMM yyyy' }}</td>
+                <td data-label="Type">{{ tx.txTypeLabel }}
+                  @if (tx.txNumber) { <small class="muted block">{{ tx.txNumber }}</small> }
+                </td>
+                <td data-label="Description">{{ tx.description }}
+                  @if (tx.voucherNumber) { <small class="muted block">Voucher: {{ tx.voucherNumber }}</small> }
+                </td>
+                <td data-label="Reference">{{ tx.referenceNumber || '–' }}</td>
+                <td data-label="Amount" class="num" [class.err]="tx.signedAmount < 0">
+                  <strong>{{ tx.signedAmount < 0 ? '-' : '+' }}{{ tx.amount | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong>
+                </td>
+                <td data-label="Balance" class="num">{{ tx.balanceAfter | currency:'INR':'symbol':'1.2-2':'en-IN' }}</td>
+                <td data-label="Status">
+                  @if (tx.txType === 'Replenishment') {
+                    @if (tx.replenishStatus === 'Requested') {
+                      <span class="pill">⏳ Pending</span>
+                      @if (tx.canDecide) {
+                        <button type="button" class="link-btn" [disabled]="busy()" (click)="openPanel('decide', tx.id)">Decide</button>
+                      }
+                    }
+                    @if (tx.replenishStatus === 'Approved') { <span class="pill" style="background:#e3f4ea;color:#14532d">✔ Approved</span> }
+                    @if (tx.replenishStatus === 'Rejected') { <span class="pill" style="background:#fde7e7;color:#8c1d1d">✖ Rejected</span>
+                      @if (tx.replenishNote) { <small class="muted block">{{ tx.replenishNote }}</small> } }
+                  } @else { <span class="muted">–</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

@@ -1,0 +1,7 @@
+.code { font-weight: 700; letter-spacing: 1px; }
+.actions { display: flex; gap: 12px; margin-top: 24px; }
+
+@media (max-width: 760px) {
+  .actions { flex-direction: column-reverse; }
+  .actions .btn { width: 100%; }
+}

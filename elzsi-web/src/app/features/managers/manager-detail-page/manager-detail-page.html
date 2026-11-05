@@ -1,0 +1,53 @@
+@if (loading()) { <p role="status">Loading…</p> }
+@else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+  <a class="btn" routerLink="/admin/managers">Back to managers</a>
+}
+@else if (manager(); as m) {
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a routerLink="/admin/managers">Managers</a> / {{ m.fullName }}
+  </nav>
+
+  <div class="page-head">
+    <div>
+      <h1>{{ m.fullName }}</h1>
+      <p class="muted sub">{{ m.email }}</p>
+    </div>
+    <div class="head-actions">
+      <span class="pill" [class.off]="!m.isActive">
+        {{ m.isActive ? '✔ Active' : '✖ Inactive' }}
+      </span>
+      @if (canManage()) {
+        <a class="btn" [routerLink]="['/admin/managers', m.id, 'edit']">Edit</a>
+        <button type="button" class="btn" [class.danger]="m.isActive"
+                [disabled]="busy()" (click)="toggleActive()">
+          {{ m.isActive ? 'Deactivate' : 'Activate' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (!m.isActive) {
+    <div class="note">
+      This manager is inactive and cannot log in.
+      @if (canManage()) { Activate them above to restore access. }
+    </div>
+  }
+
+  <section class="card">
+    <dl class="facts">
+      <div><dt>Full name</dt>    <dd>{{ m.fullName }}</dd></div>
+      <div><dt>Email</dt>        <dd>{{ m.email }}</dd></div>
+      <div><dt>Phone</dt>        <dd>{{ m.phone || '–' }}</dd></div>
+      <div><dt>Status</dt>       <dd>{{ m.isActive ? 'Active' : 'Inactive' }}</dd></div>
+      <div><dt>Projects</dt>     <dd>{{ m.assignedProjectCount }} assigned</dd></div>
+      <div><dt>Created</dt>      <dd>{{ m.createdAt | date:'dd MMM yyyy' }}</dd></div>
+    </dl>
+
+    <p class="hint section">
+      To assign projects to this manager, open
+      <a routerLink="/admin/projects">Projects</a>
+      and set the Manager field on each project.
+    </p>
+  </section>
+}

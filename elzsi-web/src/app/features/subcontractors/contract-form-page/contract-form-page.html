@@ -1,0 +1,91 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to contract' : 'Back to contracts' }}</a>
+<div class="page-head">
+  <h1>{{ isEdit() ? 'Edit contract' : 'New contract' }}</h1>
+  @if (contract(); as c) { <span class="muted code">{{ c.contractNumber }}</span> }
+</div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+      </div>
+    }
+    @if (readOnly()) {
+      <div class="note">Only a draft contract can be edited. After it is active, use variations to change it.</div>
+    }
+    @if (!isEdit()) {
+      <p class="hint intro">The contract starts as a <strong>draft</strong>. An admin activates it when work begins.</p>
+    }
+
+    <fieldset [disabled]="readOnly()">
+      <div class="grid2">
+        <div class="field">
+          <label for="projectId">Project</label>
+          <select id="projectId" formControlName="projectId" [attr.aria-invalid]="err('projectId') ? true : null">
+            <option [ngValue]="0">Select project</option>
+            @for (p of projects(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }
+          </select>
+          @if (err('projectId'); as m) { <small class="err">{{ m }}</small> }
+          @else if (isEdit()) { <small class="hint">The project cannot be changed.</small> }
+        </div>
+
+        <div class="field">
+          <label for="subcontractorId">Subcontractor</label>
+          <select id="subcontractorId" formControlName="subcontractorId" [attr.aria-invalid]="err('subcontractorId') ? true : null">
+            <option [ngValue]="0">Select subcontractor</option>
+            @for (s of subs(); track s.id) { <option [ngValue]="s.id">{{ s.name }}</option> }
+          </select>
+          @if (err('subcontractorId'); as m) { <small class="err">{{ m }}</small> }
+          @else if (isEdit()) { <small class="hint">The subcontractor cannot be changed.</small> }
+        </div>
+
+        <div class="field span2">
+          <label for="scope">Scope of work</label>
+          <textarea id="scope" rows="3" formControlName="scope" maxlength="1000" [attr.aria-invalid]="err('scope') ? true : null"></textarea>
+          @if (err('scope'); as m) { <small class="err">{{ m }}</small> }
+          @else { <small class="hint">{{ form.controls.scope.value.length }} / 1000</small> }
+        </div>
+
+        <div class="field">
+          <label for="contractValue">Contract value (₹)</label>
+          <input id="contractValue" type="number" step="0.01" min="0" inputmode="decimal"
+                 formControlName="contractValue" [attr.aria-invalid]="err('contractValue') ? true : null" />
+          @if (err('contractValue'); as m) { <small class="err">{{ m }}</small> }
+          @else { <small class="hint">The original value. Later changes go through variations.</small> }
+        </div>
+
+        <div class="field">
+          <label for="retentionPercent">Retention (%)</label>
+          <input id="retentionPercent" type="number" step="0.01" min="0" max="100" inputmode="decimal"
+                 formControlName="retentionPercent" [attr.aria-invalid]="err('retentionPercent') ? true : null" />
+          @if (err('retentionPercent'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="startDate">Start date</label>
+          <input id="startDate" type="date" formControlName="startDate" [attr.aria-invalid]="err('startDate') ? true : null" />
+          @if (err('startDate'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="endDate">End date</label>
+          <input id="endDate" type="date" formControlName="endDate" [attr.aria-invalid]="err('endDate') ? true : null" />
+          @if (err('endDate'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="btn primary" [disabled]="saving() || readOnly()">
+        {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create contract' }}
+      </button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

@@ -1,0 +1,66 @@
+<section class="doc-panel">
+  <div class="titlebar">
+    <h2 class="card-title">Documents ({{ docs().length }})</h2>
+    <button type="button" class="btn" (click)="showForm.set(!showForm())">
+      {{ showForm() ? 'Cancel' : '+ Add document' }}
+    </button>
+  </div>
+
+  @if (showForm()) {
+    <div class="doc-form">
+      <div class="grid2">
+        <div class="field span2"><label>Title</label><input type="text" maxlength="200" [value]="newTitle()" (input)="newTitle.set($any($event.target).value)" placeholder="e.g. Foundation drawings Rev 1" /></div>
+        <div class="field span2"><label>Description (optional)</label><input type="text" maxlength="500" [value]="newDesc()" (input)="newDesc.set($any($event.target).value)" /></div>
+      </div>
+      <div class="field"><label>Choose file</label><input type="file" (change)="upload($event)" [disabled]="uploading()" /></div>
+      @if (uploading()) { <p role="status" class="muted">Uploading…</p> }
+    </div>
+  }
+
+  @if (loading()) { <p class="state" role="status">Loading documents…</p> }
+  @else if (!docs().length && !showForm()) { <p class="muted">No documents yet.</p> }
+  @else {
+    <div class="doc-list">
+      @for (d of docs(); track d.id) {
+        <div class="doc-item">
+          <div class="doc-head">
+            <div>
+              <strong class="doc-title">{{ d.title }}</strong>
+              @if (d.description) { <small class="muted block">{{ d.description }}</small> }
+              <small class="muted">{{ d.versionCount }} {{ d.versionCount === 1 ? 'version' : 'versions' }} · added by {{ d.createdByName }} · {{ d.createdAt | date:'dd MMM yyyy' }}</small>
+            </div>
+            <div class="doc-actions">
+              @if (d.latestVersion) {
+                <button type="button" class="btn" (click)="download(d.latestVersion.downloadUrl, d.latestVersion.fileName)">⬇ Download</button>
+              }
+              <label class="btn" [attr.title]="'Upload new version of ' + d.title">
+                ↑ New version
+                <input type="file" class="sr-only" (change)="upload($event, d.id)" [disabled]="uploading()" />
+              </label>
+              <button type="button" class="link-btn" (click)="toggleVersions(d.id)">{{ expanded() === d.id ? 'Hide versions' : 'Versions' }}</button>
+              <button type="button" class="link-btn danger" (click)="deleteDoc(d.id)">Delete</button>
+            </div>
+          </div>
+
+          @if (expanded() === d.id) {
+            <table class="data" style="margin-top:8px">
+              <thead><tr><th>#</th><th>File</th><th>Size</th><th>Uploaded by</th><th>Date</th><th><span class="sr-only">Download</span></th></tr></thead>
+              <tbody>
+                @for (v of d.allVersions; track v.id) {
+                  <tr>
+                    <td>v{{ v.versionNumber }}</td>
+                    <td>{{ v.fileName }}</td>
+                    <td>{{ formatBytes(v.fileSizeBytes) }}</td>
+                    <td>{{ v.uploadedByName }}</td>
+                    <td>{{ v.uploadedAt | date:'dd MMM yyyy' }}</td>
+                    <td><button type="button" class="link-btn" (click)="download(v.downloadUrl, v.fileName)">⬇</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>

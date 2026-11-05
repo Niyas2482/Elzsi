@@ -1,0 +1,51 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to account' : 'Back to petty cash' }}</a>
+<div class="page-head"><h1>{{ isEdit() ? 'Edit account' : 'New petty cash account' }}</h1></div>
+
+@if (loading()) { <p role="status">Loading…</p> }
+@else if (failed()) { <div class="alert" role="alert">{{ banner() }}</div><a class="btn" [routerLink]="backLink()">Back</a> }
+@else {
+  <form class="card" (submit)="$event.preventDefault()" novalidate>
+    @if (banner()) { <div class="alert" role="alert">{{ banner() }}</div> }
+    <div class="grid2">
+      @if (!isEdit()) {
+        <div class="field span2">
+          <label for="pcproject">Project</label>
+          <select id="pcproject" (change)="onProject($event)" [attr.aria-invalid]="submitted() && problems()['project'] ? true : null">
+            <option value="0" [selected]="!projectId()">– select project –</option>
+            @for (p of projects(); track p.id) { <option [value]="p.id" [selected]="projectId() === p.id">{{ p.code }} · {{ p.name }}</option> }
+          </select>
+          @if (submitted() && problems()['project']) { <small class="err">{{ problems()['project'] }}</small> }
+        </div>
+      }
+      <div class="field span2">
+        <label for="pcname">Account name</label>
+        <input id="pcname" type="text" maxlength="200" [value]="name()" (input)="onName($event)" [attr.aria-invalid]="submitted() && problems()['name'] ? true : null" />
+        @if (submitted() && problems()['name']) { <small class="err">{{ problems()['name'] }}</small> }
+        @else { <small class="hint">e.g. "Site A daily cash", "Office petty cash"</small> }
+      </div>
+      @if (!isEdit()) {
+        <div class="field">
+          <label for="pcopening">Opening balance (₹)</label>
+          <input id="pcopening" type="number" min="0" step="0.01" inputmode="decimal" [value]="opening() ?? ''" (input)="onOpening($event)" [attr.aria-invalid]="submitted() && problems()['opening'] ? true : null" />
+          @if (submitted() && problems()['opening']) { <small class="err">{{ problems()['opening'] }}</small> }
+          @else { <small class="hint">The initial cash handed to the person managing this float. Can be 0.</small> }
+        </div>
+      }
+      <div class="field span2">
+        <label for="pcnotes">Notes (optional)</label>
+        <textarea id="pcnotes" rows="2" maxlength="500" [value]="notes()" (input)="onNotes($event)"></textarea>
+      </div>
+      @if (isEdit()) {
+        <div class="field span2">
+          <label class="check"><input type="checkbox" [checked]="isActive()" (change)="onActive($event)" />
+            Active — inactive accounts cannot record new transactions
+          </label>
+        </div>
+      }
+    </div>
+    <div class="actions-row">
+      <button type="button" class="btn primary" [disabled]="saving()" (click)="save()">{{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create account' }}</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

@@ -1,0 +1,114 @@
+<div class="page-head">
+  <div>
+    <h1>Finance</h1>
+    @if (list.loaded()) { <p class="muted sub">{{ list.total() }} {{ list.total() === 1 ? 'invoice' : 'invoices' }}{{ hasFilters() ? ' found' : '' }}</p> }
+  </div>
+  @if (canManage()) {
+    <a class="btn primary" [routerLink]="[base(), 'finance', 'invoices', 'new']">New invoice</a>
+  }
+</div>
+
+<app-finance-tabs />
+
+@if (!canManage()) {
+  <div class="note">Client invoices are managed by the finance team.</div>
+} @else {
+  @if (receivables(); as r) {
+    <section class="stats" style="margin-bottom:16px" aria-label="Receivables">
+      <div class="stat" [class.warn]="r.totalOverdue > 0">
+        <span class="owed" [class.over]="r.totalOverdue > 0">{{ r.totalOutstanding | currency:'INR':'symbol':'1.0-2':'en-IN' }}</span>
+        <span>Total receivable · {{ r.openInvoices }} open {{ r.openInvoices === 1 ? 'invoice' : 'invoices' }}</span>
+      </div>
+      @if (r.totalOverdue > 0) {
+        <div class="stat warn">
+          <strong>{{ r.totalOverdue | currency:'INR':'symbol':'1.0-2':'en-IN' }}</strong>
+          <span>Overdue <button type="button" class="link-btn" (click)="showOverdue()">Show</button></span>
+        </div>
+      }
+    </section>
+
+    @if (r.clients.length) {
+      <section class="card" style="margin-bottom:16px">
+        <h2 class="card-title">What clients owe you</h2>
+        @for (c of r.clients; track c.clientId) {
+          <div class="payrow">
+            <div>
+              <strong>{{ c.clientName }}</strong>
+              <small class="muted block">{{ c.openInvoices }} open {{ c.openInvoices === 1 ? 'invoice' : 'invoices' }}</small>
+            </div>
+            <div style="text-align:right">
+              <strong>{{ c.outstanding | currency:'INR':'symbol':'1.0-2':'en-IN' }}</strong>
+              @if (c.overdue > 0) { <small class="late block">⚠ {{ c.overdue | currency:'INR':'symbol':'1.0-2':'en-IN' }} overdue</small> }
+            </div>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <section class="card">
+    <div class="toolbar">
+      <div class="field search"><label for="isearch">Search</label>
+        <input id="isearch" type="search" maxlength="100" placeholder="Invoice no, client, project"
+          [value]="list.searchText()" (input)="list.onSearch($event)" />
+      </div>
+      <div class="field"><label for="istatus">Status</label>
+        <select id="istatus" (change)="list.setFilter('status', $event)">
+          <option value="" [selected]="!list.query().status">All</option>
+          @for (s of statuses; track s) { <option [value]="s" [selected]="list.query().status === s">{{ statusLabel(s) }}</option> }
+        </select>
+      </div>
+      <div class="field"><label for="ifrom">From</label><input id="ifrom" type="date" [value]="list.query().from" (change)="onFrom($event)" /></div>
+      <div class="field"><label for="ito">To</label><input id="ito" type="date" [value]="list.query().to" (change)="onTo($event)" /></div>
+      <label class="check"><input type="checkbox" [checked]="list.query().overdue" (change)="list.setFlag('overdue', $event)" /> Overdue only</label>
+      @if (hasFilters()) { <button type="button" class="link-btn" (click)="list.clear(['search','status','overdue','from','to'])">Clear</button> }
+    </div>
+
+    @if (list.error()) {
+      <div class="alert">{{ list.error() }} <button type="button" class="link-btn" (click)="list.retry()">Retry</button></div>
+    } @else if (!list.loaded()) {
+      <p class="state" role="status">Loading invoices…</p>
+    } @else if (!list.items().length) {
+      <div class="state">
+        @if (hasFilters()) {
+          <p>No invoices match.</p>
+          <button type="button" class="btn" (click)="list.clear(['search','status','overdue','from','to'])">Clear filters</button>
+        } @else {
+          <p>No invoices yet.</p>
+          <a class="btn primary" [routerLink]="[base(), 'finance', 'invoices', 'new']">Create the first invoice</a>
+        }
+      </div>
+    } @else {
+      <div class="table-wrap" [class.dim]="list.loading()">
+        <table class="data stack">
+          <thead>
+            <tr>
+              <th>Invoice</th><th>Client</th><th>Project</th>
+              <th>Invoice date</th><th>Due date</th>
+              <th class="num">Total</th><th class="num">Outstanding</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (inv of list.items(); track inv.id) {
+              <tr>
+                <td data-label="Invoice"><a [routerLink]="[base(), 'finance', 'invoices', inv.id]">{{ inv.invoiceNumber }}</a></td>
+                <td data-label="Client">{{ inv.clientName }}</td>
+                <td data-label="Project">{{ inv.projectCode }}</td>
+                <td data-label="Invoice date">{{ inv.invoiceDate | date:'dd MMM yyyy' }}</td>
+                <td data-label="Due">
+                  {{ inv.dueDate ? (inv.dueDate | date:'dd MMM yyyy') : '–' }}
+                  @if (inv.isOverdue) { <small class="late block">⚠ Overdue</small> }
+                </td>
+                <td data-label="Total"       class="num">{{ inv.grandTotal   | currency:'INR':'symbol':'1.2-2':'en-IN' }}</td>
+                <td data-label="Outstanding" class="num"><strong>{{ inv.outstanding | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></td>
+                <td data-label="Status"><app-invoice-badge [status]="inv.status" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [page]="list.query().page" [pageSize]="20" [total]="list.total()" (pageChange)="list.goPage($event)" />
+    }
+  </section>
+}

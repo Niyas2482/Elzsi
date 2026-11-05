@@ -1,0 +1,12 @@
+<nav class="tabs" aria-label="Finance sections">
+  <a [routerLink]="[base(), 'finance', 'expenses']"        routerLinkActive="active">Expenses</a>
+  <a [routerLink]="[base(), 'finance', 'budgets']"         routerLinkActive="active">Budgets</a>
+  @if (canManage()) {
+    <a [routerLink]="[base(), 'finance', 'bills']"         routerLinkActive="active">Supplier bills</a>
+    <a [routerLink]="[base(), 'finance', 'payments']"      routerLinkActive="active">Payments</a>
+    <a [routerLink]="[base(), 'finance', 'invoices']"      routerLinkActive="active">Client invoices</a>
+    <a [routerLink]="[base(), 'finance', 'client-receipts']" routerLinkActive="active">Receipts</a>
+    <a [routerLink]="[base(), 'finance', 'setup']"         routerLinkActive="active">Setup</a>
+    <a [routerLink]="[base(), 'finance', 'petty-cash']" routerLinkActive="active">Petty cash</a>
+  }
+</nav>

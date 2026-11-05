@@ -1,0 +1,62 @@
+<div class="page-head">
+  <div>
+    <h1>Trades</h1>
+    <p class="muted sub">The skills a worker can have, for example Mason or Electrician.</p>
+  </div>
+</div>
+
+<section class="card">
+  <form class="add" (submit)="$event.preventDefault(); add()">
+    <div class="field grow">
+      <label for="newName">New trade</label>
+      <input id="newName" [formControl]="newName" maxlength="100" autocomplete="off" placeholder="For example: Tile Fitter"
+             [attr.aria-invalid]="formError() ? true : null" />
+      @if (formError()) { <small class="err">{{ formError() }}</small> }
+    </div>
+    <button type="submit" class="btn primary" [disabled]="busy()">Add trade</button>
+  </form>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="load()">Try again</button></div>
+  } @else if (loading()) {
+    <p role="status">Loading trades…</p>
+  } @else if (trades().length === 0) {
+    <p class="muted">No trades yet. Add the first one above.</p>
+  } @else {
+    <div class="table-wrap">
+      <table class="data stack">
+        <thead>
+          <tr><th>Trade</th><th class="num">Workers</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr>
+        </thead>
+        <tbody>
+          @for (t of trades(); track t.id) {
+            <tr>
+              <td data-label="Trade">
+                @if (editingId() === t.id) {
+                  <input class="inline" [formControl]="editName" maxlength="100" aria-label="Trade name" />
+                } @else {
+                  {{ t.name }}
+                }
+              </td>
+              <td data-label="Workers" class="num">{{ t.workerCount }}</td>
+              <td data-label="Status">
+                <span class="pill" [class.off]="!t.isActive">{{ t.isActive ? '✔ On' : '✖ Off' }}</span>
+              </td>
+              <td data-label="Actions" class="actions">
+                @if (editingId() === t.id) {
+                  <button type="button" class="link-btn" [disabled]="busy()" (click)="saveEdit(t)">Save</button>
+                  <button type="button" class="link-btn" (click)="cancelEdit()">Cancel</button>
+                } @else {
+                  <button type="button" class="link-btn" (click)="startEdit(t)">Rename</button>
+                  <button type="button" class="link-btn" [disabled]="busy()" (click)="toggle(t)">
+                    {{ t.isActive ? 'Switch off' : 'Switch on' }}
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

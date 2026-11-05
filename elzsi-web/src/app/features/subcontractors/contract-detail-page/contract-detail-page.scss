@@ -1,0 +1,16 @@
+.top { margin-top: 14px; }
+.gap { margin-left: 14px; }
+
+.decision {
+  display: flex; flex-direction: column; gap: 10px; margin-top: 16px; padding: 14px;
+  background: var(--bg); border-radius: 10px; border-left: 4px solid var(--orange);
+}
+
+.propose { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.propose h3 { margin: 0 0 12px; font-size: 16px; color: var(--navy); }
+.propose .btn { margin-top: 14px; }
+
+@media (max-width: 760px) {
+  .propose .btn { width: 100%; }
+  .gap { margin-left: 0; }
+}

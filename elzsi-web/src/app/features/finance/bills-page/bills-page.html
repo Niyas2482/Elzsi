@@ -1,0 +1,98 @@
+<div class="page-head">
+  <div><h1>Finance</h1>
+    @if (list.loaded()) { <p class="muted sub">{{ list.total() }} {{ list.total() === 1 ? 'bill' : 'bills' }}{{ hasFilters() ? ' found' : '' }}</p> }
+  </div>
+  @if (canManage()) {
+    <a class="btn primary" [routerLink]="[base(), 'purchasing', 'orders']" [queryParams]="{status:'Approved'}">
+      Record a bill ← open an order
+    </a>
+  }
+</div>
+
+<app-finance-tabs />
+
+@if (!canManage()) {
+  <div class="note">Bills and payments are managed by the finance team.</div>
+} @else {
+  @if (payables(); as p) {
+    <section class="stats" style="margin-bottom:16px" aria-label="Payables">
+      <div class="stat" [class.warn]="p.totalOverdue > 0">
+        <span class="owed" [class.over]="p.totalOverdue > 0">{{ p.totalOutstanding | currency:'INR':'symbol':'1.0-2':'en-IN' }}</span>
+        <span>Total outstanding · {{ p.openBills }} open {{ p.openBills === 1 ? 'bill' : 'bills' }}</span>
+      </div>
+      @if (p.totalOverdue > 0) {
+        <div class="stat warn">
+          <strong>{{ p.totalOverdue | currency:'INR':'symbol':'1.0-2':'en-IN' }}</strong>
+          <span>Overdue <button type="button" class="link-btn" (click)="showOverdue()">Show</button></span>
+        </div>
+      }
+    </section>
+
+    @if (p.suppliers.length) {
+      <section class="card" style="margin-bottom:16px">
+        <h2 class="card-title">What you owe</h2>
+        @for (r of p.suppliers; track r.supplierId) {
+          <div class="payrow">
+            <div><strong>{{ r.supplierName }}</strong><small class="muted block">{{ r.openBills }} open {{ r.openBills === 1 ? 'bill' : 'bills' }}</small></div>
+            <div style="text-align:right">
+              <strong>{{ r.outstanding | currency:'INR':'symbol':'1.0-2':'en-IN' }}</strong>
+              @if (r.overdue > 0) { <small class="late block">⚠ {{ r.overdue | currency:'INR':'symbol':'1.0-2':'en-IN' }} overdue</small> }
+            </div>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <section class="card">
+    <div class="toolbar">
+      <div class="field search"><label for="bsearch">Search</label>
+        <input id="bsearch" type="search" maxlength="100" placeholder="Bill no, invoice, supplier, order" [value]="list.searchText()" (input)="list.onSearch($event)" />
+      </div>
+      <div class="field"><label for="bstatus">Status</label>
+        <select id="bstatus" (change)="list.setFilter('status', $event)">
+          <option value="" [selected]="!list.query().status">All</option>
+          @for (s of statuses; track s) { <option [value]="s" [selected]="list.query().status === s">{{ statusLabel(s) }}</option> }
+        </select>
+      </div>
+      <div class="field"><label for="bfrom">From</label><input id="bfrom" type="date" [value]="list.query().from" (change)="onFrom($event)" /></div>
+      <div class="field"><label for="bto">To</label><input id="bto" type="date" [value]="list.query().to" (change)="onTo($event)" /></div>
+      <label class="check"><input type="checkbox" [checked]="list.query().overdue" (change)="list.setFlag('overdue',$event)" /> Overdue only</label>
+      @if (hasFilters()) { <button type="button" class="link-btn" (click)="list.clear(['search','status','overdue','from','to'])">Clear</button> }
+    </div>
+
+    @if (list.error()) {
+      <div class="alert">{{ list.error() }} <button type="button" class="link-btn" (click)="list.retry()">Retry</button></div>
+    } @else if (!list.loaded()) {
+      <p class="state" role="status">Loading bills…</p>
+    } @else if (!list.items().length) {
+      <div class="state">
+        @if (hasFilters()) { <p>No bills match.</p><button type="button" class="btn" (click)="list.clear(['search','status','overdue','from','to'])">Clear filters</button> }
+        @else { <p>No bills yet. Open an approved order and choose "Record bill".</p>
+          <a class="btn primary" [routerLink]="[base(),'purchasing','orders']" [queryParams]="{status:'Approved'}">Open approved orders</a> }
+      </div>
+    } @else {
+      <div class="table-wrap" [class.dim]="list.loading()">
+        <table class="data stack">
+          <thead><tr><th>Bill</th><th>Invoice No</th><th>Supplier</th><th>Order</th><th>Bill date</th><th>Due date</th><th class="num">Total</th><th class="num">Outstanding</th><th>Status</th></tr></thead>
+          <tbody>
+            @for (b of list.items(); track b.id) {
+              <tr>
+                <td data-label="Bill"><a [routerLink]="[base(),'finance','bills',b.id]">{{ b.billNumber }}</a></td>
+                <td data-label="Invoice">{{ b.supplierInvoiceNumber }}</td>
+                <td data-label="Supplier">{{ b.supplierName }}</td>
+                <td data-label="Order"><a [routerLink]="[base(),'purchasing','orders',b.purchaseOrderId]">{{ b.poNumber }}</a></td>
+                <td data-label="Bill date">{{ b.billDate | date:'dd MMM yyyy' }}</td>
+                <td data-label="Due">{{ b.dueDate | date:'dd MMM yyyy' }}@if (b.isOverdue) { <small class="late block">⚠ Overdue</small> }</td>
+                <td data-label="Total" class="num">{{ b.grandTotal | currency:'INR':'symbol':'1.2-2':'en-IN' }}</td>
+                <td data-label="Outstanding" class="num"><strong>{{ b.outstanding | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></td>
+                <td data-label="Status"><app-bill-badge [status]="b.status" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pager [page]="list.query().page" [pageSize]="20" [total]="list.total()" (pageChange)="list.goPage($event)" />
+    }
+  </section>
+}

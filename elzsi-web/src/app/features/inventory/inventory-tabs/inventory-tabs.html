@@ -1,0 +1,8 @@
+<nav class="tabs" aria-label="Inventory sections">
+  <a [routerLink]="[base(), 'inventory']" routerLinkActive="active" [routerLinkActiveOptions]="stockOptions">Stock</a>
+  <a [routerLink]="[base(), 'inventory', 'movements']" routerLinkActive="active">Movements</a>
+  <a [routerLink]="[base(), 'inventory', 'materials']" routerLinkActive="active">Materials</a>
+  @if (canSetup()) {
+    <a [routerLink]="[base(), 'inventory', 'setup']" routerLinkActive="active">Setup</a>
+  }
+</nav>

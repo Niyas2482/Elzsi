@@ -1,0 +1,9 @@
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.code { font-weight: 700; letter-spacing: 1px; }
+.intro { margin: 0 0 14px; }
+.actions { display: flex; gap: 12px; margin-top: 24px; }
+
+@media (max-width: 760px) {
+  .actions { flex-direction: column-reverse; }
+  .actions .btn { width: 100%; }
+}

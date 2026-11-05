@@ -1,0 +1,54 @@
+<div class="page-head">
+  <h1>Clients</h1>
+  <a class="btn primary" routerLink="/admin/clients/new">+ New client</a>
+</div>
+
+<div class="filters">
+  <input type="search" placeholder="Search name, contact or GST…"
+         (input)="onSearch($event)" />
+</div>
+
+@if (loading()) {
+  <p class="state" role="status">Loading…</p>
+} @else if (clients().length === 0) {
+  <p class="state empty">No clients found.</p>
+} @else {
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Contact</th>
+          <th>Phone</th>
+          <th>GST</th>
+          <th>Projects</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of clients(); track c.id) {
+          <tr>
+            <td><a [routerLink]="['/admin/clients', c.id]">{{ c.name }}</a></td>
+            <td>{{ c.contactPerson ?? '—' }}</td>
+            <td>{{ c.phone ?? '—' }}</td>
+            <td>{{ c.gstNumber ?? '—' }}</td>
+            <td>{{ c.projectCount }}</td>
+            <td>
+              <span [class]="c.isActive ? 'badge-active' : 'badge-inactive'">
+                {{ c.isActive ? 'Active' : 'Inactive' }}
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (totalPages() > 1) {
+    <div class="pagination">
+      <button class="btn" [disabled]="page() === 1" (click)="prevPage()">← Previous</button>
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <button class="btn" [disabled]="page() === totalPages()" (click)="nextPage()">Next →</button>
+    </div>
+  }
+}

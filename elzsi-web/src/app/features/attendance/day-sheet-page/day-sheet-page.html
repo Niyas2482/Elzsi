@@ -1,0 +1,139 @@
+<div class="page-head">
+  <div>
+    <h1>Attendance</h1>
+    <p class="muted sub">Mark the whole team for a day in one go.</p>
+  </div>
+</div>
+
+<app-attendance-tabs />
+
+<section class="card">
+  <div class="controls">
+    <div class="field project">
+      <label for="project">Project</label>
+      <select id="project" (change)="onProject($event)">
+        <option value="" [selected]="!projectId()">Select a project</option>
+        @for (p of projects(); track p.id) {
+          <option [value]="p.id" [selected]="projectId() === p.id">{{ p.projectCode }} · {{ p.projectName }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="field datebox">
+      <label for="date">Date</label>
+      <div class="dategroup">
+        <button type="button" class="btn" aria-label="Previous day" (click)="shiftDay(-1)">‹</button>
+        <input id="date" type="date" [value]="date()" [max]="today" (change)="onDate($event)" />
+        <button type="button" class="btn" aria-label="Next day" [disabled]="isToday()" (click)="shiftDay(1)">›</button>
+      </div>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert" role="alert">{{ error() }} <button type="button" class="link-btn" (click)="retry()">Try again</button></div>
+  } @else if (!projectId()) {
+    <p class="state">
+      @if (!projectsLoaded()) { Loading projects… }
+      @else if (projects().length === 0) { No projects are available to you yet. }
+      @else { Choose a project to see its workers. }
+    </p>
+  } @else if (loading() && !sheet()) {
+    <p class="state" role="status">Loading the day sheet…</p>
+  } @else if (sheet(); as s) {
+    <h2 class="sheet-title">{{ s.projectCode }} · {{ s.projectName }} · {{ formatDate(s.date) }}</h2>
+
+    @if (!s.canMark && s.reason) {
+      <div class="note" role="status">{{ s.reason }}</div>
+    }
+    @if (banner()) {
+      <div class="alert" role="alert">{{ banner() }}</div>
+    }
+
+    @if (rows().length === 0) {
+      <p class="state">No workers are assigned to this project on this date.
+        <a [routerLink]="[base(), 'workers']">Assign workers</a> first.</p>
+    } @else {
+      <div class="chips" aria-label="Counts">
+        <span class="chip">{{ total() }} workers</span>
+        <span class="chip done">{{ markedCount() }} marked</span>
+        <span class="chip todo">{{ pendingCount() }} not marked</span>
+        @if (changedCount() > 0) { <span class="chip edit">{{ changedCount() }} to save</span> }
+      </div>
+
+      @if (s.canMark && pendingCount() > 0) {
+        <div class="toolbar">
+          <button type="button" class="btn" (click)="markAllPresent()">Mark all present (8 h)</button>
+          @if (changedCount() > 0) { <button type="button" class="link-btn" (click)="clearDrafts()">Clear my entries</button> }
+        </div>
+      }
+
+      <div class="table-wrap" [class.dim]="loading()">
+        <table class="data stack">
+          <thead>
+            <tr><th>Worker</th><th>Status</th><th>Hours</th><th>Overtime</th><th>Remarks</th><th><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.data.workerId; let i = $index) {
+              <tr [class.marked]="!!r.data.attendance" [class.has-error]="!!r.error">
+                <td data-label="Worker" class="wk">
+                  <strong>{{ r.data.workerName }}</strong>
+                  <small class="muted block">{{ r.data.workerCode }} · {{ r.data.trade }}</small>
+                  @if (r.data.otherProjectHours > 0 && !r.data.attendance) {
+                    <small class="muted block">{{ r.data.otherProjectHours }} h already marked today on other projects</small>
+                  }
+                  @if (r.error) { <small class="err block" role="alert">{{ r.error }}</small> }
+                </td>
+
+                @if (r.data.attendance; as a) {
+                  <td data-label="Status"><app-attendance-badge [status]="a.status" /></td>
+                  <td data-label="Hours">{{ a.hoursWorked ?? '–' }}</td>
+                  <td data-label="Overtime">{{ a.overtimeHours > 0 ? a.overtimeHours : '–' }}</td>
+                  <td data-label="Remarks" class="rem">{{ a.remarks || '–' }}</td>
+                  <td data-label="Actions"><a [routerLink]="[base(), 'attendance', 'records', a.id]">View / correct</a></td>
+                } @else {
+                  <td data-label="Status">
+                    <select class="mini sel" [disabled]="!s.canMark || saving()" [attr.aria-label]="'Status for ' + r.data.workerName"
+                            (change)="setStatus(i, $any($event.target).value)">
+                      <option value="" [selected]="r.draft.status === ''">Not marked</option>
+                      @for (st of statuses; track st) {
+                        <option [value]="st" [selected]="r.draft.status === st">{{ statusLabel(st) }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td data-label="Hours">
+                    <input class="mini" type="number" min="0" max="24" step="0.25" inputmode="decimal"
+                           [disabled]="!s.canMark || saving() || !needsHours(r.draft.status)"
+                           [value]="r.draft.hours ?? ''" [attr.aria-label]="'Hours for ' + r.data.workerName"
+                           (input)="setHours(i, $event)" />
+                  </td>
+                  <td data-label="Overtime">
+                    <input class="mini" type="number" min="0" max="24" step="0.25" inputmode="decimal"
+                           [disabled]="!s.canMark || saving() || r.draft.status !== 'Overtime'"
+                           [value]="r.draft.overtime" [attr.aria-label]="'Overtime hours for ' + r.data.workerName"
+                           (input)="setOvertime(i, $event)" />
+                  </td>
+                  <td data-label="Remarks">
+                    <input class="remarks" type="text" maxlength="500" placeholder="Optional"
+                           [disabled]="!s.canMark || saving() || r.draft.status === ''"
+                           [value]="r.draft.remarks" [attr.aria-label]="'Remarks for ' + r.data.workerName"
+                           (input)="setRemarks(i, $event)" />
+                  </td>
+                  <td data-label=""></td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (s.canMark && pendingCount() > 0) {
+        <div class="savebar">
+          <button type="button" class="btn primary" [disabled]="saving() || changedCount() === 0" (click)="save()">
+            {{ saving() ? 'Saving…' : 'Save ' + changedCount() + (changedCount() === 1 ? ' entry' : ' entries') }}
+          </button>
+          <span class="hint">Entries that are saved cannot be overwritten. They can only be corrected, with a reason.</span>
+        </div>
+      }
+    }
+  }
+</section>

@@ -1,0 +1,7 @@
+.pill.off { background: #eceff4; color: #4a5565; }
+.titlebar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.titlebar .card-title { margin: 0; }
+
+@media (max-width: 760px) {
+  .titlebar .btn { width: 100%; }
+}

@@ -1,0 +1,8 @@
+.pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.info, .pg { color: var(--muted); font-size: 14px; }
+.buttons { display: flex; align-items: center; gap: 10px; }
+
+@media (max-width: 760px) {
+  .pager { flex-direction: column; align-items: stretch; text-align: center; }
+  .buttons { justify-content: space-between; }
+}

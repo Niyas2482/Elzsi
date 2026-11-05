@@ -1,0 +1,94 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to bill' : 'Back to bills' }}</a>
+<div class="page-head"><h1>{{ isEdit() ? 'Edit bill' : 'Record a supplier bill' }}</h1>
+  @if (bill(); as b) { <span class="muted">{{ b.billNumber }} · {{ b.supplierName }} · {{ b.poNumber }}</span> }
+</div>
+
+@if (loading()) { <p role="status">Loading…</p> }
+@else if (failed()) { <div class="alert" role="alert">{{ banner() }}</div><a class="btn" [routerLink]="backLink()">Back</a> }
+@else {
+  <form class="card" (submit)="$event.preventDefault()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">{{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="failed.set(true)">Reload</button> }
+      </div>
+    }
+    <p class="hint">Enter the details from the supplier's invoice. You can only bill what was received, at no more than the order price. GST is fixed by the order.</p>
+
+    <div class="grid2">
+      <div class="field">
+        <label for="inv">Supplier invoice number</label>
+        <input id="inv" type="text" maxlength="100" autocomplete="off" [value]="invoice()" (input)="onInvoice($event)" [attr.aria-invalid]="submitted() && problems()['inv'] ? true : null" />
+        @if (submitted() && problems()['inv']) { <small class="err">{{ problems()['inv'] }}</small> }
+      </div>
+      <div class="field">
+        <label for="bdate">Bill date</label>
+        <input id="bdate" type="date" [max]="today" [value]="billDate()" (change)="onDate($event)" [attr.aria-invalid]="submitted() && problems()['date'] ? true : null" />
+        @if (submitted() && problems()['date']) { <small class="err">{{ problems()['date'] }}</small> }
+      </div>
+      <div class="field">
+        <label for="ddate">Due date (optional)</label>
+        <input id="ddate" type="date" [min]="billDate()" [value]="dueDate()" (change)="onDue($event)" [attr.aria-invalid]="submitted() && problems()['due'] ? true : null" />
+        @if (submitted() && problems()['due']) { <small class="err">{{ problems()['due'] }}</small> }
+        @else { <small class="hint">If blank, the order's payment terms are used.</small> }
+      </div>
+      <div class="field">
+        <label for="bnotes">Notes (optional)</label>
+        <input id="bnotes" type="text" maxlength="500" [value]="notes()" (input)="onNotes($event)" />
+      </div>
+    </div>
+
+    <h2 class="card-title section">Lines</h2>
+    @if (submitted() && problems()['lines']) { <p class="err">{{ problems()['lines'] }}</p> }
+    <p class="hint">Tick the lines to include. Quantity cannot exceed what was received and not yet billed. Price cannot exceed the order price.</p>
+
+    <table class="editor">
+      <thead><tr><th></th><th>Material</th><th>Received / left to bill</th><th>Qty</th><th>Price/unit (₹)</th><th>GST</th><th>Line total</th></tr></thead>
+      <tbody>
+        @for (r of rows(); track r.purchaseOrderLineId; let i = $index) {
+          @if (r.receivedQuantity > 0 || r.billedQuantity > 0) {
+            <tr [class.off]="!r.include">
+              <td class="chk"><input type="checkbox" [checked]="r.include" [disabled]="r.billableQuantity <= 0" (change)="onInclude(i,$event)" [attr.aria-label]="'Bill ' + r.materialName" /></td>
+              <td data-label="Material">{{ r.materialName }}<span class="hint block">{{ r.materialCode }}</span>
+                @if (r.billableQuantity <= 0) { <span class="hint block">Nothing left to bill</span> }
+              </td>
+              <td data-label="Received">
+                {{ r.receivedQuantity | number:'1.0-3' }} received · <strong>{{ r.billableQuantity | number:'1.0-3' }}</strong> left · {{ r.unitCode }}
+                @if (r.billedQuantity > 0) { <small class="muted block">{{ r.billedQuantity }} already on other bills</small> }
+              </td>
+              <td data-label="Qty">
+                <input type="number" min="0" step="any" inputmode="decimal" [disabled]="!r.include" [value]="r.qty ?? ''" (input)="onQty(i,$event)" [attr.aria-label]="'Qty ' + r.materialName" />
+                @if (r.include && submitted() && rowProblems()[i]?.['qty']) { <span class="cell-err">{{ rowProblems()[i]['qty'] }}</span> }
+              </td>
+              <td data-label="Price">
+                <input type="number" min="0" step="any" inputmode="decimal" [disabled]="!r.include" [value]="r.price ?? ''" (input)="onPrice(i,$event)" [attr.aria-label]="'Price ' + r.materialName" />
+                <span class="hint block">Order: {{ r.unitPrice | currency:'INR':'symbol':'1.2-4':'en-IN' }}</span>
+                @if (r.include && submitted() && rowProblems()[i]?.['price']) { <span class="cell-err">{{ rowProblems()[i]['price'] }}</span> }
+              </td>
+              <td data-label="GST">{{ r.taxPercent }}%<small class="hint block">(from order)</small></td>
+              <td data-label="Total">
+                @if (calc(r); as c) { <strong>{{ c.total | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><small class="muted block">{{ c.amt | currency:'INR':'symbol':'1.2-2':'en-IN' }} + {{ c.tax | currency:'INR':'symbol':'1.2-2':'en-IN' }} GST</small> }
+                @else { <span class="muted">–</span> }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+    @if (rows().every(r => r.receivedQuantity === 0 && r.billedQuantity === 0)) {
+      <div class="note" role="status">Nothing received on this order yet. Receive goods first, then record the bill.</div>
+    }
+
+    <div class="sumbar">
+      <span>{{ totals().n }} lines</span>
+      <span>Before GST {{ totals().sub | currency:'INR':'symbol':'1.2-2':'en-IN' }}</span>
+      <span>GST {{ totals().tax | currency:'INR':'symbol':'1.2-2':'en-IN' }}</span>
+      <strong>Total {{ totals().total | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong>
+    </div>
+
+    <div class="actions-row">
+      <button type="button" class="btn" [disabled]="saving()" (click)="save(false)">{{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Save as draft' }}</button>
+      <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">Save and post</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

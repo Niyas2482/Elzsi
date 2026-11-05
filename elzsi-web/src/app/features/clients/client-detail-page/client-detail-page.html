@@ -1,0 +1,37 @@
+<div class="page-head">
+  <a class="back-link" routerLink="/admin/clients">← Back to clients</a>
+</div>
+
+@if (loading()) {
+  <p class="state" role="status">Loading…</p>
+} @else if (error()) {
+  <div class="alert" role="alert">{{ error() }}</div>
+} @else if (client(); as c) {
+  <div class="page-head">
+    <div>
+      <h1>{{ c.name }}</h1>
+      <span [class]="c.isActive ? 'badge-active' : 'badge-inactive'">
+        {{ c.isActive ? 'Active' : 'Inactive' }}
+      </span>
+    </div>
+    <div class="head-actions">
+      <a class="btn" [routerLink]="['/admin/clients', c.id, 'edit']">Edit</a>
+      <button class="btn" [class.danger]="c.isActive" [disabled]="busy()" (click)="toggleActive()">
+        {{ busy() ? '…' : c.isActive ? 'Switch off' : 'Switch on' }}
+      </button>
+    </div>
+  </div>
+
+  <section class="card">
+    <h2 class="card-title">Details</h2>
+    <dl class="facts">
+      <div><dt>Name</dt><dd>{{ c.name }}</dd></div>
+      <div><dt>Contact person</dt><dd>{{ c.contactPerson ?? '—' }}</dd></div>
+      <div><dt>Phone</dt><dd>{{ c.phone ?? '—' }}</dd></div>
+      <div><dt>Email</dt><dd>{{ c.email ?? '—' }}</dd></div>
+      <div><dt>GST number</dt><dd>{{ c.gstNumber ?? '—' }}</dd></div>
+      <div><dt>Address</dt><dd>{{ c.address ?? '—' }}</dd></div>
+      <div><dt>Projects</dt><dd>{{ c.projectCount }}</dd></div>
+    </dl>
+  </section>
+}

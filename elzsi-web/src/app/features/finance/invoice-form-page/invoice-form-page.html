@@ -1,0 +1,102 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to invoice' : 'Back to invoices' }}</a>
+<div class="page-head">
+  <h1>{{ isEdit() ? 'Edit invoice' : 'New client invoice' }}</h1>
+  @if (invoice(); as inv) { <span class="muted">{{ inv.invoiceNumber }} · {{ inv.clientName }}</span> }
+</div>
+
+@if (loading()) { <p role="status">Loading…</p> }
+@else if (failed()) { <div class="alert" role="alert">{{ banner() }}</div><a class="btn" [routerLink]="backLink()">Back</a> }
+@else {
+  <form class="card" (submit)="$event.preventDefault()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">{{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="failed.set(true)">Reload</button> }
+      </div>
+    }
+
+    <div class="grid2">
+      @if (!isEdit()) {
+        <div class="field span2">
+          <label for="fproject">Project</label>
+          <select id="fproject" (change)="onProject($event)" [attr.aria-invalid]="submitted() && problems()['project'] ? true : null">
+            <option value="0" [selected]="!projectId()">– select project –</option>
+            @for (p of projects(); track p.id) { <option [value]="p.id" [selected]="projectId() === p.id">{{ p.code }} · {{ p.name }}</option> }
+          </select>
+          @if (submitted() && problems()['project']) { <small class="err">{{ problems()['project'] }}</small> }
+          @if (clientName()) { <small class="hint">Client: {{ clientName() }}</small> }
+        </div>
+      } @else {
+        <div class="field span2"><label>Client</label><p class="form-static">{{ clientName() }} · {{ invoice()!.projectCode }}</p></div>
+      }
+
+      <div class="field">
+        <label for="finvdate">Invoice date</label>
+        <input id="finvdate" type="date" [max]="today" [value]="invoiceDate()" (change)="onDate($event)" [attr.aria-invalid]="submitted() && problems()['date'] ? true : null" />
+        @if (submitted() && problems()['date']) { <small class="err">{{ problems()['date'] }}</small> }
+      </div>
+      <div class="field">
+        <label for="fduedate">Due date (optional)</label>
+        <input id="fduedate" type="date" [min]="invoiceDate()" [value]="dueDate()" (change)="onDue($event)" [attr.aria-invalid]="submitted() && problems()['due'] ? true : null" />
+        @if (submitted() && problems()['due']) { <small class="err">{{ problems()['due'] }}</small> }
+      </div>
+      <div class="field span2">
+        <label for="fnotes">Notes (optional)</label>
+        <input id="fnotes" type="text" maxlength="500" [value]="notes()" (input)="onNotes($event)" />
+      </div>
+    </div>
+
+    <h2 class="card-title section">Lines</h2>
+    @if (submitted() && problems()['lines']) { <p class="err">{{ problems()['lines'] }}</p> }
+    <p class="hint">Add one line per service, milestone, or material. You can add as many lines as needed.</p>
+
+    <table class="editor">
+      <thead><tr><th>Description</th><th>Qty</th><th>Unit price (₹)</th><th>GST %</th><th>Line total</th><th><span class="sr-only">Remove</span></th></tr></thead>
+      <tbody>
+        @for (r of rows(); track $index; let i = $index) {
+          <tr>
+            <td data-label="Description">
+              <input type="text" maxlength="500" placeholder="Description of work or goods" [value]="r.description" (input)="onDesc(i, $event)" />
+              @if (submitted() && rowProblems()[i]?.['desc']) { <span class="cell-err">{{ rowProblems()[i]['desc'] }}</span> }
+            </td>
+            <td data-label="Qty">
+              <input type="number" min="0" step="any" inputmode="decimal" [value]="r.quantity ?? ''" (input)="onQty(i, $event)" />
+              @if (submitted() && rowProblems()[i]?.['qty']) { <span class="cell-err">{{ rowProblems()[i]['qty'] }}</span> }
+            </td>
+            <td data-label="Price">
+              <input type="number" min="0" step="any" inputmode="decimal" [value]="r.unitPrice ?? ''" (input)="onPrice(i, $event)" />
+              @if (submitted() && rowProblems()[i]?.['price']) { <span class="cell-err">{{ rowProblems()[i]['price'] }}</span> }
+            </td>
+            <td data-label="GST %">
+              <input type="number" min="0" max="100" step="any" inputmode="decimal" [value]="r.taxPercent" (input)="onTax(i, $event)" />
+              @if (submitted() && rowProblems()[i]?.['tax']) { <span class="cell-err">{{ rowProblems()[i]['tax'] }}</span> }
+            </td>
+            <td data-label="Total">
+              @if (calc(r); as c) { <strong>{{ c.total | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><small class="muted block">{{ c.amt | currency:'INR':'symbol':'1.2-2':'en-IN' }} + {{ c.tax | currency:'INR':'symbol':'1.2-2':'en-IN' }} GST</small> }
+              @else { <span class="muted">–</span> }
+            </td>
+            <td>
+              @if (rows().length > 1) {
+                <button type="button" class="icon-btn" title="Remove line" (click)="removeRow(i)">✕</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <button type="button" class="btn" style="margin-top:8px" (click)="addRow()">+ Add line</button>
+
+    <div class="sumbar">
+      <span>{{ rows().length }} {{ rows().length === 1 ? 'line' : 'lines' }}</span>
+      <span>Before GST {{ totals().sub | currency:'INR':'symbol':'1.2-2':'en-IN' }}</span>
+      <span>GST {{ totals().tax | currency:'INR':'symbol':'1.2-2':'en-IN' }}</span>
+      <strong>Total {{ totals().total | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong>
+    </div>
+
+    <div class="actions-row">
+      <button type="button" class="btn" [disabled]="saving()" (click)="save(false)">{{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Save as draft' }}</button>
+      <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">Save and post</button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

@@ -1,0 +1,91 @@
+<a class="back" [routerLink]="backLink()">← {{ isEdit() ? 'Back to worker' : 'Back to workers' }}</a>
+<div class="page-head">
+  <h1>{{ isEdit() ? 'Edit worker' : 'New worker' }}</h1>
+  @if (isEdit() && worker(); as w) { <span class="code muted">{{ w.workerCode }}</span> }
+</div>
+
+@if (loading()) {
+  <p role="status">Loading…</p>
+} @else if (loadFailed()) {
+  <div class="alert" role="alert">{{ banner() }}</div>
+} @else {
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    @if (banner()) {
+      <div class="alert" role="alert">
+        {{ banner() }}
+        @if (conflict()) { <button type="button" class="link-btn" (click)="reload()">Reload latest version</button> }
+      </div>
+    }
+    @if (readOnly()) {
+      <div class="note">This worker has left, so the record can no longer be edited.</div>
+    }
+
+    <fieldset [disabled]="readOnly()">
+      <div class="grid2">
+        <div class="field">
+          <label for="fullName">Full name</label>
+          <input id="fullName" formControlName="fullName" maxlength="150" autocomplete="off"
+                 [attr.aria-invalid]="err('fullName') ? true : null" />
+          @if (err('fullName'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="phone">Phone (optional)</label>
+          <input id="phone" type="tel" inputmode="tel" formControlName="phone" maxlength="20" autocomplete="off"
+                 [attr.aria-invalid]="err('phone') ? true : null" />
+          @if (err('phone'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="tradeId">Trade</label>
+          <select id="tradeId" formControlName="tradeId" [attr.aria-invalid]="err('tradeId') ? true : null">
+            <option [ngValue]="0">Select trade</option>
+            @for (t of trades(); track t.id) { <option [ngValue]="t.id">{{ t.name }}{{ t.isActive ? '' : ' (switched off)' }}</option> }
+          </select>
+          @if (err('tradeId'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="joiningDate">Joining date</label>
+          <input id="joiningDate" type="date" formControlName="joiningDate" [attr.aria-invalid]="err('joiningDate') ? true : null" />
+          @if (err('joiningDate'); as m) { <small class="err">{{ m }}</small> }
+        </div>
+
+        <div class="field">
+          <label for="wageType">Wage type</label>
+          <select id="wageType" formControlName="wageType">
+            @for (t of wageTypes; track t) { <option [value]="t">{{ wageLabel(t) }}</option> }
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="wageRate">Wage rate (₹)</label>
+          <input id="wageRate" type="number" step="0.01" min="0" inputmode="decimal"
+                 formControlName="wageRate" [attr.aria-invalid]="err('wageRate') ? true : null" />
+          @if (err('wageRate'); as m) { <small class="err">{{ m }}</small> }
+          @else { <small class="hint">Up to 2 decimal places. Every change is recorded in the audit log.</small> }
+        </div>
+
+        @if (!isEdit()) {
+          <div class="field span2">
+            <label for="projectId">Project</label>
+            <select id="projectId" formControlName="projectId" [attr.aria-invalid]="err('projectId') ? true : null">
+              <option [ngValue]="0">{{ isAdmin() ? 'No project yet' : 'Select project' }}</option>
+              @for (p of projects(); track p.id) { <option [ngValue]="p.id">{{ p.projectCode }} · {{ p.projectName }}</option> }
+            </select>
+            @if (err('projectId'); as m) { <small class="err">{{ m }}</small> }
+            @else if (isAdmin()) { <small class="hint">Managers only see workers who are on their own projects, so assign one soon.</small> }
+            @else { <small class="hint">The worker starts on this project from the joining date.</small> }
+          </div>
+        }
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="btn primary" [disabled]="saving() || readOnly()">
+        {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create worker' }}
+      </button>
+      <a class="btn" [routerLink]="backLink()">Cancel</a>
+    </div>
+  </form>
+}

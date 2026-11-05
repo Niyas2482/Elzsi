@@ -1,0 +1,143 @@
+@if (loading()) { <p role="status">Loading invoice…</p> }
+@else if (error()) { <div class="alert" role="alert">{{ error() }}</div><a class="btn" [routerLink]="[base(),'finance','invoices']">Back to invoices</a> }
+@else if (invoice(); as inv) {
+  <nav class="crumbs" aria-label="Breadcrumb"><a [routerLink]="[base(),'finance','invoices']">Client invoices</a> / {{ inv.invoiceNumber }}</nav>
+  <div class="page-head">
+    <div>
+      <h1>{{ inv.invoiceNumber }}</h1>
+      <p class="muted sub">{{ inv.clientName }} · {{ inv.projectCode }} · {{ inv.projectName }}</p>
+    </div>
+    <div class="head-actions">
+      @if (inv.isOverdue) { <span class="flag">⚠ Overdue</span> }
+      <app-invoice-badge [status]="inv.status" />
+      @if (inv.canEdit)    { <a class="btn" [routerLink]="[base(),'finance','invoices',inv.id,'edit']">Edit</a> }
+      @if (inv.canPost)    { <button type="button" class="btn primary" [disabled]="busy()" (click)="post()">Post invoice</button> }
+      @if (inv.canDiscard) { <button type="button" class="btn danger"  [disabled]="busy()" (click)="discard()">Discard draft</button> }
+      @if (inv.canReceive && inv.outstanding > 0) { <button type="button" class="btn primary" [disabled]="busy()" (click)="startPanel('receive')">Record receipt</button> }
+      @if (inv.canCancel)  { <button type="button" class="btn danger"  [disabled]="busy()" (click)="startPanel('cancel')">Cancel invoice</button> }
+    </div>
+  </div>
+
+  @if (inv.status === 'Cancelled') {
+    <div class="note">Cancelled by {{ inv.cancelledByName || '–' }}: {{ inv.cancelReason }}</div>
+  }
+  @if (inv.status === 'Draft') {
+    <div class="note">This invoice is a draft. Post it to make it a receivable.</div>
+  }
+
+  @if (panel() === 'cancel') {
+    <div class="decision" role="group">
+      <strong>Cancel this invoice</strong>
+      <p class="hint">Any receipts must be cancelled first.</p>
+      <div class="field">
+        <label for="cri">Reason (required)</label>
+        <textarea id="cri" rows="2" maxlength="500" [value]="cancelReason()" (input)="onVal(cancelReason.set.bind(cancelReason), $event)"></textarea>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn danger" [disabled]="busy()" (click)="confirmCancel()">Confirm cancellation</button>
+        <button type="button" class="btn" (click)="panel.set(null)">Back</button>
+      </div>
+    </div>
+  }
+
+  @if (panel() === 'receive') {
+    <div class="decision" role="group">
+      <strong>Record a client receipt</strong>
+      <p class="hint">Outstanding: <strong>{{ maxRec() | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong> from {{ inv.clientName }}</p>
+      <div class="grid2">
+        <div class="field"><label for="ramt">Amount (₹)</label>
+          <input id="ramt" type="number" min="0.01" step="0.01" inputmode="decimal" [value]="recAmount() ?? ''" (input)="onRecAmount($event)" />
+        </div>
+        <div class="field"><label for="rdate">Receipt date</label>
+          <input id="rdate" type="date" [value]="recDate()" (change)="onVal(recDate.set.bind(recDate), $event)" />
+        </div>
+        <div class="field"><label for="rmode">Received by</label>
+          <select id="rmode" (change)="onRecMode($event)">
+            @for (m of modes; track m.value) { <option [value]="m.value" [selected]="recMode() === m.value">{{ m.label }}</option> }
+          </select>
+        </div>
+        <div class="field"><label for="rref">Reference (optional)</label>
+          <input id="rref" type="text" maxlength="100" placeholder="UTR / cheque number" [value]="recRef()" (input)="onVal(recRef.set.bind(recRef), $event)" />
+        </div>
+        <div class="field span2"><label for="rnotes">Notes (optional)</label>
+          <input id="rnotes" type="text" maxlength="500" [value]="recNotes()" (input)="onVal(recNotes.set.bind(recNotes), $event)" />
+        </div>
+      </div>
+      <div class="inline-form">
+        <button type="button" class="btn primary" [disabled]="busy()" (click)="confirmReceive()">{{ busy() ? 'Saving…' : 'Post receipt' }}</button>
+        <button type="button" class="btn" (click)="panel.set(null)">Cancel</button>
+      </div>
+    </div>
+  }
+
+  <section class="stats section" aria-label="Invoice totals">
+    <div class="stat"><strong>{{ inv.subTotal        | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Before GST</span></div>
+    <div class="stat"><strong>{{ inv.taxTotal        | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>GST</span></div>
+    <div class="stat"><strong>{{ inv.grandTotal      | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Invoice total</span></div>
+    <div class="stat"><strong>{{ inv.receivedAmount  | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Received</span></div>
+    <div class="stat" [class.warn]="inv.isOverdue && inv.outstanding > 0">
+      <strong>{{ inv.outstanding | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong><span>Outstanding</span>
+    </div>
+  </section>
+
+  <section class="card section">
+    <dl class="facts">
+      <div><dt>Invoice date</dt><dd>{{ inv.invoiceDate | date:'dd MMM yyyy' }}</dd></div>
+      <div><dt>Due date</dt><dd>{{ inv.dueDate ? (inv.dueDate | date:'dd MMM yyyy') : '–' }}@if (inv.isOverdue) { <span class="late"> ⚠ Overdue</span> }</dd></div>
+      <div><dt>Client</dt><dd>{{ inv.clientName }}</dd></div>
+      <div><dt>Project</dt><dd>{{ inv.projectCode }} · {{ inv.projectName }}</dd></div>
+      @if (inv.postedAt) { <div><dt>Posted</dt><dd>{{ inv.postedAt | date:'dd MMM yyyy, hh:mm a' }}</dd></div> }
+      @if (inv.notes)    { <div class="wide"><dt>Notes</dt><dd class="pre">{{ inv.notes }}</dd></div> }
+    </dl>
+
+    <h2 class="card-title section">Lines</h2>
+    <div class="table-wrap">
+      <table class="data stack">
+        <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">GST</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          @for (l of inv.lines; track l.id) {
+            <tr>
+              <td data-label="Description">{{ l.description }}</td>
+              <td data-label="Qty"        class="num">{{ l.quantity  | number:'1.0-3' }}</td>
+              <td data-label="Unit price" class="num">{{ l.unitPrice | currency:'INR':'symbol':'1.2-2':'en-IN' }}</td>
+              <td data-label="GST"        class="num">{{ l.taxPercent }}%</td>
+              <td data-label="Total"      class="num"><strong>{{ l.lineTotal | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card section">
+    <div class="titlebar">
+      <h2 class="card-title">Receipts ({{ inv.receipts.length }})</h2>
+      @if (inv.canReceive && inv.outstanding > 0) { <button type="button" class="btn primary" [disabled]="busy()" (click)="startPanel('receive')">Record receipt</button> }
+    </div>
+    @if (!inv.receipts.length) { <p class="muted">No receipts yet.</p> }
+    @else {
+      <div class="table-wrap">
+        <table class="data stack">
+          <thead><tr><th>Receipt</th><th>Date</th><th>Mode</th><th>Reference</th><th class="num">Amount</th><th>Status</th><th>By</th><th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody>
+            @for (r of inv.receipts; track r.id) {
+              <tr>
+                <td data-label="Receipt">{{ r.receiptNumber }}</td>
+                <td data-label="Date">{{ r.receiptDate | date:'dd MMM yyyy' }}</td>
+                <td data-label="Mode">{{ modeLabel(r.mode) }}</td>
+                <td data-label="Reference">{{ r.referenceNumber || '–' }}</td>
+                <td data-label="Amount" class="num"><strong>{{ r.amount | currency:'INR':'symbol':'1.2-2':'en-IN' }}</strong></td>
+                <td data-label="Status">
+                  <span class="pill" [class.off]="r.status === 'Cancelled'">{{ r.status === 'Cancelled' ? '✖ Cancelled' : '✔ Posted' }}</span>
+                  @if (r.status === 'Cancelled' && r.cancelReason) { <small class="muted block">{{ r.cancelReason }}</small> }
+                </td>
+                <td data-label="By">{{ r.receivedByName || '–' }}</td>
+                <td>@if (r.canCancel && inv.canReceive) { <button type="button" class="link-btn" [disabled]="busy()" (click)="cancelReceipt(r.id)">Cancel</button> }</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}
