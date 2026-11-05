@@ -1,0 +1,11 @@
+﻿.git
+.vs
+**/bin
+**/obj
+**/node_modules
+**/.angular
+**/dist
+**/coverage
+.env
+.env.*
+**/appsettings.Development.json
