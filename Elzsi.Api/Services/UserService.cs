@@ -100,7 +100,6 @@ public class UserService : IUserService
 
         user.FullName = dto.FullName.Trim();
         user.Phone = dto.Phone.ToNullIfBlank();
-        user.IsActive = dto.IsActive;
         user.UpdatedAt = DateTime.UtcNow;
 
         // Change password only when a new one is supplied

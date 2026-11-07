@@ -21,15 +21,12 @@ export interface CreateManagerBody {
   phone: string | null;
   password: string;
   roles: ['Manager'];
-  isActive: boolean;
 }
 
 export interface UpdateManagerBody {
   fullName: string;
   email: string;
   phone: string | null;
-  isActive: boolean;
-  roles: ['Manager'];
   newPassword?: string;
 }
 
