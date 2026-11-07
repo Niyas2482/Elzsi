@@ -1,4 +1,5 @@
-﻿namespace Elzsi.Api.Constants;
+﻿
+namespace Elzsi.Api.Constants;
 
 public static class Permissions
 {
@@ -14,6 +15,8 @@ public static class Permissions
     public const string ClientsWrite = "clients.write";
 
     public const string AuditRead = "audit.read";
+    public const string DocumentsRead = "documents.read";
+    public const string DocumentsWrite = "documents.write";
 
     public const string WorkersRead = "workers.read";
     public const string WorkersWrite = "workers.write";
@@ -62,31 +65,64 @@ public static class Permissions
 
     public static readonly (string Code, string Module)[] All =
     {
-        (UsersRead,    "Users"),   (UsersManage,  "Users"),   (RolesManage, "Roles"),
-        (OrgManage,    "Organization"),
-        (ProjectsRead, "Projects"), (ProjectsWrite, "Projects"),
-        (ClientsRead,  "Clients"),  (ClientsWrite,  "Clients"),
-        (AuditRead,    "Audit"),
-        (WorkersRead,  "Workforce"), (WorkersWrite, "Workforce"), (TradesManage, "Workforce"),
-        (TasksRead,    "Tasks"),   (TasksWrite,   "Tasks"),
-        (TasksAssign,  "Tasks"),   (TasksApprove, "Tasks"),
-        (AttendanceRead,     "Attendance"), (AttendanceWrite,    "Attendance"),
+        (UsersRead, "Users"),
+        (UsersManage, "Users"),
+        (RolesManage, "Roles"),
+        (OrgManage, "Organization"),
+
+        (ProjectsRead, "Projects"),
+        (ProjectsWrite, "Projects"),
+
+        (ClientsRead, "Clients"),
+        (ClientsWrite, "Clients"),
+
+        (AuditRead, "Audit"),
+        (DocumentsRead, "Documents"),
+        (DocumentsWrite, "Documents"),
+
+        (WorkersRead, "Workforce"),
+        (WorkersWrite, "Workforce"),
+        (TradesManage, "Workforce"),
+
+        (TasksRead, "Tasks"),
+        (TasksWrite, "Tasks"),
+        (TasksAssign, "Tasks"),
+        (TasksApprove, "Tasks"),
+
+        (AttendanceRead, "Attendance"),
+        (AttendanceWrite, "Attendance"),
         (AttendanceOverride, "Attendance"),
-        (SubcontractorsRead,  "Subcontractors"), (SubcontractorsWrite, "Subcontractors"),
-        (ContractsRead,       "Subcontractors"), (ContractsWrite,      "Subcontractors"),
-        (ContractsProgress,   "Subcontractors"), (ContractsApprove,    "Subcontractors"),
-        (SiteReportsRead,   "Site reports"), (SiteReportsWrite, "Site reports"),
+
+        (SubcontractorsRead, "Subcontractors"),
+        (SubcontractorsWrite, "Subcontractors"),
+        (ContractsRead, "Subcontractors"),
+        (ContractsWrite, "Subcontractors"),
+        (ContractsProgress, "Subcontractors"),
+        (ContractsApprove, "Subcontractors"),
+
+        (SiteReportsRead, "Site reports"),
+        (SiteReportsWrite, "Site reports"),
         (SiteReportsReview, "Site reports"),
-        (InventoryRead,   "Inventory"), (InventoryWrite,  "Inventory"),
-        (InventoryAdjust, "Inventory"), (InventoryMaster, "Inventory"),
-        (PurchasingRead,    "Purchasing"), (PurchasingRequest, "Purchasing"),
-        (PurchasingManage,  "Purchasing"), (PurchasingApprove, "Purchasing"),
+
+        (InventoryRead, "Inventory"),
+        (InventoryWrite, "Inventory"),
+        (InventoryAdjust, "Inventory"),
+        (InventoryMaster, "Inventory"),
+
+        (PurchasingRead, "Purchasing"),
+        (PurchasingRequest, "Purchasing"),
+        (PurchasingManage, "Purchasing"),
+        (PurchasingApprove, "Purchasing"),
         (PurchasingReceive, "Purchasing"),
-        (FinanceRead,    "Finance"), (FinanceRequest, "Finance"),
-        (FinanceManage,  "Finance"), (FinanceApprove, "Finance"),
-        (FinancePay,     "Finance"),
-        (PettyCashRead,   "Petty cash"),
-        (PettyCashWrite,  "Petty cash"),
+
+        (FinanceRead, "Finance"),
+        (FinanceRequest, "Finance"),
+        (FinanceManage, "Finance"),
+        (FinanceApprove, "Finance"),
+        (FinancePay, "Finance"),
+
+        (PettyCashRead, "Petty cash"),
+        (PettyCashWrite, "Petty cash"),
         (PettyCashManage, "Petty cash"),
     };
 
@@ -94,15 +130,40 @@ public static class Permissions
     // Admin changes made later are never overwritten.
     public static readonly string[] ManagerDefaults =
     {
-        ProjectsRead, ClientsRead,
-        WorkersRead, WorkersWrite,
-        TasksRead, TasksWrite,
-        AttendanceRead, AttendanceWrite,
-        SubcontractorsRead, ContractsRead, ContractsProgress,
-        SiteReportsRead, SiteReportsWrite,
-        InventoryRead, InventoryWrite,
-        PurchasingRead, PurchasingRequest, PurchasingReceive,
-        FinanceRead, FinanceRequest, FinanceApprove,
-        PettyCashRead, PettyCashWrite,
+        ProjectsRead,
+        ClientsRead,
+
+        WorkersRead,
+        WorkersWrite,
+
+        TasksRead,
+        TasksWrite,
+
+        AttendanceRead,
+        AttendanceWrite,
+
+        SubcontractorsRead,
+        ContractsRead,
+        ContractsProgress,
+
+        SiteReportsRead,
+        SiteReportsWrite,
+
+        InventoryRead,
+        InventoryWrite,
+
+        PurchasingRead,
+        PurchasingRequest,
+        PurchasingReceive,
+
+        FinanceRead,
+        FinanceRequest,
+        FinanceApprove,
+
+        PettyCashRead,
+        PettyCashWrite,
+
+        DocumentsRead,
+        DocumentsWrite,
     };
 }

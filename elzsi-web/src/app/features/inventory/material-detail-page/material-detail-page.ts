@@ -1,3 +1,4 @@
+
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,11 +10,10 @@ import { ToastService } from '../../../core/services/toast.service';
 import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm-dialog';
 import { InventoryApi } from '../inventory.api';
 import { MaterialDetail } from '../inventory.models';
-import { InventoryTabs } from '../inventory-tabs/inventory-tabs';
 
 @Component({
   selector: 'app-material-detail-page',
-  imports: [RouterLink, CurrencyPipe, DecimalPipe, ConfirmDialog, InventoryTabs],
+  imports: [RouterLink, CurrencyPipe, DecimalPipe, ConfirmDialog],
   templateUrl: './material-detail-page.html',
   styleUrl: './material-detail-page.scss',
 })
@@ -43,11 +43,13 @@ export class MaterialDetailPage {
   private async load(id: number): Promise<void> {
     this.loading.set(true);
     this.error.set('');
+
     if (!Number.isInteger(id) || id < 1) {
       this.error.set('Material not found.');
       this.loading.set(false);
       return;
     }
+
     this.id = id;
 
     try {
@@ -63,6 +65,7 @@ export class MaterialDetailPage {
   async toggleActive(): Promise<void> {
     const d = this.detail();
     if (!d || this.busy()) return;
+
     const m = d.material;
 
     const ok = await this.dialog().ask({
@@ -73,16 +76,28 @@ export class MaterialDetailPage {
       confirmLabel: m.isActive ? 'Switch off' : 'Switch on',
       danger: m.isActive,
     });
+
     if (!ok) return;
 
     this.busy.set(true);
+
     try {
-      await firstValueFrom(m.isActive ? this.api.deactivateMaterial(m.id) : this.api.activateMaterial(m.id));
+      await firstValueFrom(
+        m.isActive
+          ? this.api.deactivateMaterial(m.id)
+          : this.api.activateMaterial(m.id)
+      );
+
       this.toast.success(m.isActive ? 'Material switched off.' : 'Material switched on.');
     } catch (e) {
       this.toast.error(messageFrom(e));
     } finally {
-      try { this.detail.set(await firstValueFrom(this.api.material(this.id))); } catch { /* the page keeps what it has */ }
+      try {
+        this.detail.set(await firstValueFrom(this.api.material(this.id)));
+      } catch {
+        // The page keeps the existing detail if refreshing fails.
+      }
+
       this.busy.set(false);
     }
   }

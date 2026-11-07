@@ -1,3 +1,4 @@
+
 using Elzsi.Api.Authorization;
 using Elzsi.Api.Configurations;
 using Elzsi.Api.Constants;
@@ -5,6 +6,7 @@ using Elzsi.Api.Data;
 using Elzsi.Api.Data.Seed;
 using Elzsi.Api.Exceptions;
 using Elzsi.Api.Filters;
+using Elzsi.Api.HealthChecks;
 using Elzsi.Api.IRepository;
 using Elzsi.Api.IServices;
 using Elzsi.Api.Middleware;
@@ -14,7 +16,6 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Text.Json.Serialization;
@@ -23,18 +24,50 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 
 // =====================================================================
-// PART 1: REGISTER SERVICES  (everything here must come BEFORE Build())
+// PART 1: REGISTER SERVICES
+// Everything here must come BEFORE Build()
 // =====================================================================
 
 // ---- Settings ----
-var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+builder.Services
+    .AddOptions<StorageOptions>()
+    .Bind(builder.Configuration.GetSection("Storage"))
+    .Validate(options => !string.IsNullOrWhiteSpace(options.RootPath),
+        "Storage:RootPath is required.")
+    .Validate(options => options.MaxFileSizeBytes > 0,
+        "Storage:MaxFileSizeBytes must be greater than zero.")
+    .ValidateOnStart();
+
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
+          ?? new JwtOptions();
+
+if (builder.Environment.IsProduction())
+{
+    if (string.IsNullOrWhiteSpace(jwt.Issuer))
+        throw new InvalidOperationException(
+            "Jwt:Issuer is required in Production.");
+
+    if (string.IsNullOrWhiteSpace(jwt.Audience))
+        throw new InvalidOperationException(
+            "Jwt:Audience is required in Production.");
+}
+
 if (Encoding.UTF8.GetByteCount(jwt.Key) < 32)
-    throw new InvalidOperationException("Jwt:Key is missing or too short. Set it in User Secrets (at least 32 characters).");
-builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
+{
+    throw new InvalidOperationException(
+        "Jwt:Key is missing or too short. Set it in User Secrets (at least 32 characters).");
+}
+
+builder.Services.Configure<JwtOptions>(
+    builder.Configuration.GetSection("Jwt"));
 
 // ---- Controllers + automatic validation ----
-builder.Services.AddControllers(o => o.Filters.Add<ValidationFilter>())
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddControllers(o =>
+    o.Filters.Add<ValidationFilter>())
+    .AddJsonOptions(o =>
+        o.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter()));
+
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 builder.Services.AddOpenApi();
 
@@ -51,6 +84,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException(
         "Database connection string is missing.");
 }
+
 builder.Services.AddDbContext<PostgresAppDbContext>(options =>
     options.UseNpgsql(
         connectionString,
@@ -62,18 +96,47 @@ builder.Services.AddDbContext<PostgresAppDbContext>(options =>
 builder.Services.AddScoped<AppDbContext>(serviceProvider =>
     serviceProvider.GetRequiredService<PostgresAppDbContext>());
 
-// Email
-builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
-var emailCfg = builder.Configuration.GetSection("Email").Get<EmailOptions>() ?? new EmailOptions();
-if (string.IsNullOrWhiteSpace(emailCfg.SmtpHost) || emailCfg.SmtpHost == "localhost")
-    builder.Services.AddSingleton<IEmailService, NoOpEmailService>();
-else
-    builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+// ---- Email ----
+builder.Services.Configure<EmailOptions>(
+    builder.Configuration.GetSection("Email"));
 
-// Password reset
+var emailCfg = builder.Configuration
+    .GetSection("Email")
+    .Get<EmailOptions>() ?? new EmailOptions();
+
+if (builder.Environment.IsDevelopment())
+{
+    // Development: skip actual email delivery.
+    builder.Services.AddSingleton<IEmailService, NoOpEmailService>();
+}
+else
+{
+    // Production / non-development: require Brevo configuration.
+    if (string.IsNullOrWhiteSpace(emailCfg.FromAddress))
+    {
+        throw new InvalidOperationException(
+            "Email:FromAddress is required outside Development.");
+    }
+
+    if (string.IsNullOrWhiteSpace(emailCfg.ApiKey))
+    {
+        throw new InvalidOperationException(
+            "Email:ApiKey is required outside Development.");
+    }
+
+    builder.Services.AddHttpClient<IEmailService, BrevoEmailService>(
+        client =>
+        {
+            client.BaseAddress = new Uri("https://api.brevo.com/");
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+}
+
+
+// ---- Password reset ----
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 
-// ---- Repositories: the only classes that talk to the database ----
+// ---- Repositories ----
 builder.Services.AddScoped<IAuditRepository, AuditRepository>();
 builder.Services.AddScoped<ISecurityRepository, SecurityRepository>();
 builder.Services.AddScoped<ISequenceRepository, SequenceRepository>();
@@ -103,7 +166,7 @@ builder.Services.AddScoped<IPettyCashRepository, PettyCashRepository>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 
-// ---- Services: the business rules ----
+// ---- Services ----
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -139,14 +202,15 @@ builder.Services.AddScoped<ISupplierBillService, SupplierBillService>();
 builder.Services.AddScoped<ISupplierPaymentService, SupplierPaymentService>();
 builder.Services.AddScoped<IClientInvoiceService, ClientInvoiceService>();
 builder.Services.AddScoped<IPettyCashService, PettyCashService>();
-builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.AddScoped<IDocumentRepository, DocumentRepository>();
 
-// ---- JWT login check ----
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+// ---- JWT authentication ----
+builder.Services.AddAuthentication(
+    JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
-        o.MapInboundClaims = false;   // keep short claim names: sub, org, role
+        o.MapInboundClaims = false;
+
         o.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -154,7 +218,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = true,
             ValidAudience = jwt.Audience,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(jwt.Key)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = "sub",
@@ -167,92 +232,201 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             {
                 var sub = ctx.Principal?.FindFirst("sub")?.Value;
                 var stamp = ctx.Principal?.FindFirst("stamp")?.Value;
-                if (!long.TryParse(sub, out var userId) || !Guid.TryParse(stamp, out var stampGuid))
+
+                if (!long.TryParse(sub, out var userId) ||
+                    !Guid.TryParse(stamp, out var stampGuid))
                 {
                     ctx.Fail("Invalid token.");
                     return;
                 }
 
-                var security = ctx.HttpContext.RequestServices.GetRequiredService<ISecurityRepository>();
-                var state = await security.GetUserStateAsync(userId, ctx.HttpContext.RequestAborted);
+                var security = ctx.HttpContext.RequestServices
+                    .GetRequiredService<ISecurityRepository>();
 
-                if (state is null || !state.IsActive || !state.OrganizationActive || state.SecurityStamp != stampGuid)
-                    ctx.Fail("Account disabled or session no longer valid.");
+                var state = await security.GetUserStateAsync(
+                    userId,
+                    ctx.HttpContext.RequestAborted);
+
+                if (state is null ||
+                    !state.IsActive ||
+                    !state.OrganizationActive ||
+                    state.SecurityStamp != stampGuid)
+                {
+                    ctx.Fail(
+                        "Account disabled or session no longer valid.");
+                }
             }
         };
     });
 
+// ---- Authorization ----
 builder.Services.AddAuthorization(o =>
 {
-    o.AddPolicy(PolicyNames.AdminOnly, p => p.RequireRole(Roles.Admin));
-    o.AddPolicy(PolicyNames.ManagerOnly, p => p.RequireRole(Roles.Manager));
+    o.AddPolicy(
+        PolicyNames.AdminOnly,
+        p => p.RequireRole(Roles.Admin));
+
+    o.AddPolicy(
+        PolicyNames.ManagerOnly,
+        p => p.RequireRole(Roles.Manager));
 
     foreach (var (code, _) in Permissions.All)
-        o.AddPolicy(code, p => p.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(code)));
+    {
+        o.AddPolicy(
+            code,
+            p => p.RequireAuthenticatedUser()
+                  .AddRequirements(new PermissionRequirement(code)));
+    }
 });
 
-// ---- Limit attempts per IP ----
+// ---- Rate limiting ----
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
-    o.AddPolicy("refresh", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+
+    o.AddPolicy("login", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+
+    o.AddPolicy("refresh", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 60,
+                Window = TimeSpan.FromMinutes(1)
+            }));
 });
 
-// ---- Allow the Angular app to call this API ----
-builder.Services.AddCors(o => o.AddPolicy("Angular", p => p
-    .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>())
-    .AllowAnyHeader()
-    .AllowAnyMethod()
-    .AllowCredentials()));
+// ---- CORS ----
+var corsOrigins = builder.Configuration
+    .GetSection("Cors:Origins")
+    .Get<string[]>() ?? Array.Empty<string>();
 
-// =====================================================================
-// PART 2: BUILD, THEN SET UP THE REQUEST PIPELINE
-// =====================================================================
+if (builder.Environment.IsProduction())
+{
+    if (corsOrigins.Length == 0)
+    {
+        throw new InvalidOperationException(
+            "At least one Cors:Origins entry is required in Production.");
+    }
+
+    foreach (var origin in corsOrigins)
+    {
+        if (string.IsNullOrWhiteSpace(origin) ||
+            !Uri.TryCreate(origin, UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
+            !string.IsNullOrEmpty(uri.UserInfo) ||
+            uri.AbsolutePath != "/" ||
+            !string.IsNullOrEmpty(uri.Query) ||
+            !string.IsNullOrEmpty(uri.Fragment))
+        {
+            throw new InvalidOperationException(
+                $"Invalid production CORS origin: {origin}. Use an HTTPS origin without a path.");
+        }
+    }
+}
+
+builder.Services.AddCors(o =>
+    o.AddPolicy("Angular", p => p
+        .WithOrigins(corsOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials()));
 
 // ---- Health checks ----
 builder.Services.AddHealthChecks()
-    .AddCheck("database", () => HealthCheckResult.Healthy());
+    .AddCheck<DatabaseHealthCheck>("database");
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// =====================================================================
+// PART 2: BUILD AND INITIALIZE APPLICATION
+// =====================================================================
+
 var app = builder.Build();
 
+// ---- Swagger ----
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
+// ---- Database migrations ----
 using (var migrationScope = app.Services.CreateScope())
 {
     var db = migrationScope.ServiceProvider
-        .GetRequiredService<Elzsi.Api.Data.AppDbContext>();
+        .GetRequiredService<AppDbContext>();
 
     await db.Database.MigrateAsync();
 }
 
+// ---- Seed permissions, roles and development users ----
 using (var scope = app.Services.CreateScope())
 {
-    await DbSeeder.SeedAsync(scope.ServiceProvider, app.Configuration, seedUsers: app.Environment.IsDevelopment());
+    await DbSeeder.SeedAsync(
+        scope.ServiceProvider,
+        app.Configuration,
+        seedUsers: app.Environment.IsDevelopment());
 }
 
+// ---- Production Admin bootstrap ----
+if (app.Environment.IsProduction() &&
+    app.Configuration.GetValue<bool>(
+        "Seed:EnableProductionAdminBootstrap"))
+{
+    using var bootstrapScope = app.Services.CreateScope();
+
+    var db = bootstrapScope.ServiceProvider
+        .GetRequiredService<AppDbContext>();
+
+    var logger = bootstrapScope.ServiceProvider
+        .GetRequiredService<ILoggerFactory>()
+        .CreateLogger("ProductionAdminBootstrap");
+
+    await DbSeeder.BootstrapProductionAdminAsync(
+        db,
+        app.Configuration,
+        logger);
+}
+
+// ---- Default worker trades ----
+using (var tradesScope = app.Services.CreateScope())
+{
+    var tradesDb = tradesScope.ServiceProvider
+        .GetRequiredService<AppDbContext>();
+
+    await DbSeeder.EnsureDefaultTradesAsync(tradesDb);
+}
+
+// ---- Stock setup ----
 using (var setupScope = app.Services.CreateScope())
 {
-    var setupDb = setupScope.ServiceProvider.GetRequiredService<Elzsi.Api.Data.AppDbContext>();
+    var setupDb = setupScope.ServiceProvider
+        .GetRequiredService<AppDbContext>();
+
     await Elzsi.Api.Data.Seed.StockSetupSeeder.EnsureAsync(setupDb);
 }
 
+// ---- Finance setup ----
 using (var financeScope = app.Services.CreateScope())
 {
-    var financeDb = financeScope.ServiceProvider.GetRequiredService<Elzsi.Api.Data.AppDbContext>();
+    var financeDb = financeScope.ServiceProvider
+        .GetRequiredService<AppDbContext>();
+
     await Elzsi.Api.Data.Seed.FinanceSetupSeeder.EnsureAsync(financeDb);
 }
+
+// =====================================================================
+// PART 3: HTTP REQUEST PIPELINE
+// =====================================================================
 
 app.UseCors("Angular");
 app.UseExceptionHandler();
@@ -264,10 +438,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
 }
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<SecurityHeadersMiddleware>();
@@ -275,4 +451,5 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHealthChecks("/health");
+
 app.Run();

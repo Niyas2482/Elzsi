@@ -13,9 +13,194 @@ public static class DbSeeder
         var log = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Seeder");
 
         await SeedPermissionsAndRolesAsync(db);
-        if (seedUsers) await SeedUsersAsync(db, config, log);
-        await SeedDefaultTradesAsync(db);
+
+        if (seedUsers)
+            await SeedUsersAsync(db, config, log);
     }
+
+
+    public static async Task BootstrapProductionAdminAsync(
+        AppDbContext db,
+        IConfiguration config,
+        ILogger log)
+    {
+        var adminEmail = config["Seed:AdminEmail"]?.Trim();
+        var adminPassword = config["Seed:AdminPassword"];
+
+        var adminName = string.IsNullOrWhiteSpace(config["Seed:AdminName"])
+            ? "System Admin"
+            : config["Seed:AdminName"]!.Trim();
+
+        var orgCode = string.IsNullOrWhiteSpace(config["Seed:OrgCode"])
+            ? "ELZSI"
+            : config["Seed:OrgCode"]!.Trim();
+
+        var orgName = string.IsNullOrWhiteSpace(config["Seed:OrgName"])
+            ? "My Company"
+            : config["Seed:OrgName"]!.Trim();
+
+        // ---------------------------------------------------------
+        // 1. Validate configuration
+        // ---------------------------------------------------------
+
+        if (string.IsNullOrWhiteSpace(adminEmail) ||
+            string.IsNullOrWhiteSpace(adminPassword))
+        {
+            throw new InvalidOperationException(
+                "Production Admin bootstrap is enabled, but Seed:AdminEmail or Seed:AdminPassword is missing.");
+        }
+
+        if (adminEmail.Length > 256)
+            throw new InvalidOperationException(
+                "Seed:AdminEmail cannot exceed 256 characters.");
+
+        if (adminName.Length > 150)
+            throw new InvalidOperationException(
+                "Seed:AdminName cannot exceed 150 characters.");
+
+        if (string.IsNullOrWhiteSpace(orgCode) || orgCode.Length > 30)
+            throw new InvalidOperationException(
+                "Seed:OrgCode must contain between 1 and 30 characters.");
+
+        if (string.IsNullOrWhiteSpace(orgName))
+            throw new InvalidOperationException(
+                "Seed:OrgName cannot be empty.");
+
+        if (!PasswordPolicy.IsValid(adminPassword, out var passwordError))
+        {
+            throw new InvalidOperationException(
+                $"Production Admin password is invalid: {passwordError}");
+        }
+
+        var normalizedEmail = adminEmail.ToUpperInvariant();
+
+        // ---------------------------------------------------------
+        // 2. Execute using EF Core retry strategy
+        // ---------------------------------------------------------
+
+        var strategy = db.Database.CreateExecutionStrategy();
+
+        await strategy.ExecuteAsync(async () =>
+        {
+            // Clear tracked entities before a retry.
+            db.ChangeTracker.Clear();
+
+            await using var transaction =
+                await db.Database.BeginTransactionAsync();
+
+            // -----------------------------------------------------
+            // 3. Acquire PostgreSQL transaction-level advisory lock
+            // -----------------------------------------------------
+
+            await db.Database.ExecuteSqlRawAsync(
+                "SELECT pg_advisory_xact_lock(73492810465123);");
+
+            // -----------------------------------------------------
+            // 4. Check whether an Admin already exists
+            // -----------------------------------------------------
+
+            var existingAdmin = await db.UserRoles
+                .AnyAsync(ur =>
+                    ur.Role.Name == Roles.Admin &&
+                    ur.User.Organization.Code == orgCode);
+
+            if (existingAdmin)
+            {
+                log.LogWarning(
+                    "Production Admin bootstrap skipped: an Admin already exists for organization {OrgCode}.",
+                    orgCode);
+
+                await transaction.CommitAsync();
+                return;
+            }
+
+            // -----------------------------------------------------
+            // 5. Check whether configured email already exists
+            // -----------------------------------------------------
+
+            var existingUser = await db.Users
+                .AnyAsync(u => u.NormalizedEmail == normalizedEmail);
+
+            if (existingUser)
+            {
+                throw new InvalidOperationException(
+                    "The configured Admin email already belongs to an existing user. Use a different email or inspect the existing account.");
+            }
+
+            // -----------------------------------------------------
+            // 6. Find or create Organization
+            // -----------------------------------------------------
+
+            var org = await db.Organizations
+                .FirstOrDefaultAsync(o => o.Code == orgCode);
+
+            if (org == null)
+            {
+                org = new Organization
+                {
+                    Name = orgName,
+                    Code = orgCode,
+                    IsActive = true
+                };
+
+                db.Organizations.Add(org);
+            }
+            else if (!org.IsActive)
+            {
+                throw new InvalidOperationException(
+                    $"Organization {orgCode} exists but is inactive. Activate it before creating the initial Admin.");
+            }
+
+            // -----------------------------------------------------
+            // 7. Get Admin role
+            // -----------------------------------------------------
+
+            var adminRole = await db.Roles
+                .FirstOrDefaultAsync(r => r.Name == Roles.Admin);
+
+            if (adminRole == null)
+            {
+                throw new InvalidOperationException(
+                    "Admin role was not seeded.");
+            }
+
+            // -----------------------------------------------------
+            // 8. Create initial Admin
+            // -----------------------------------------------------
+
+            var admin = new User
+            {
+                Organization = org,
+                Email = adminEmail,
+                NormalizedEmail = normalizedEmail,
+                FullName = adminName,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(
+                    adminPassword,
+                    12),
+                IsActive = true
+            };
+
+            admin.UserRoles.Add(new UserRole
+            {
+                RoleId = adminRole.Id
+            });
+
+            db.Users.Add(admin);
+
+            // -----------------------------------------------------
+            // 9. Save Organization and Admin atomically
+            // -----------------------------------------------------
+
+            await db.SaveChangesAsync();
+
+            await transaction.CommitAsync();
+
+            log.LogInformation(
+                "Production Admin bootstrap completed for organization {OrgCode}.",
+                orgCode);
+        });
+    }
+
 
     private static async Task SeedPermissionsAndRolesAsync(AppDbContext db)
     {
@@ -114,15 +299,32 @@ public static class DbSeeder
     }
 
     // Every organization that has no trades yet gets the standard list.
-    private static async Task SeedDefaultTradesAsync(AppDbContext db)
+    public static async Task EnsureDefaultTradesAsync(AppDbContext db)
     {
-        var orgIds = await db.Organizations.Select(o => o.Id).ToListAsync();
+        var orgIds = await db.Organizations
+            .Select(o => o.Id)
+            .ToListAsync();
+
         foreach (var orgId in orgIds)
         {
-            if (await db.WorkerTrades.AnyAsync(t => t.OrganizationId == orgId)) continue;
+            var existingNames = await db.WorkerTrades
+                .Where(t => t.OrganizationId == orgId)
+                .Select(t => t.Name)
+                .ToListAsync();
+
             foreach (var name in DefaultTrades.All)
-                db.WorkerTrades.Add(new WorkerTrade { OrganizationId = orgId, Name = name });
+            {
+                if (existingNames.Contains(name))
+                    continue;
+
+                db.WorkerTrades.Add(new WorkerTrade
+                {
+                    OrganizationId = orgId,
+                    Name = name
+                });
+            }
         }
+
         await db.SaveChangesAsync();
     }
 

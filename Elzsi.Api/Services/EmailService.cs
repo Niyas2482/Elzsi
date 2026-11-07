@@ -1,5 +1,6 @@
-﻿using System.Net;
-using System.Net.Mail;
+﻿
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Elzsi.Api.Configurations;
 using Microsoft.Extensions.Options;
 
@@ -7,67 +8,116 @@ namespace Elzsi.Api.Services;
 
 public interface IEmailService
 {
-    Task SendAsync(string toAddress, string toName,
-        string subject, string htmlBody, CancellationToken ct = default);
+    Task SendAsync(
+        string toAddress,
+        string toName,
+        string subject,
+        string htmlBody,
+        CancellationToken ct = default);
 }
 
-public class SmtpEmailService : IEmailService
+public class BrevoEmailService : IEmailService
 {
+    private readonly HttpClient _httpClient;
     private readonly EmailOptions _opts;
-    private readonly ILogger<SmtpEmailService> _log;
+    private readonly ILogger<BrevoEmailService> _log;
 
-    public SmtpEmailService(IOptions<EmailOptions> opts, ILogger<SmtpEmailService> log)
-    { _opts = opts.Value; _log = log; }
-
-    public async Task SendAsync(string toAddress, string toName,
-        string subject, string htmlBody, CancellationToken ct = default)
+    public BrevoEmailService(
+        HttpClient httpClient,
+        IOptions<EmailOptions> opts,
+        ILogger<BrevoEmailService> log)
     {
-        var recipient = _opts.DevRedirect ?? toAddress;
+        _httpClient = httpClient;
+        _opts = opts.Value;
+        _log = log;
+    }
 
-        using var msg = new MailMessage();
-        using var smtp = new SmtpClient(_opts.SmtpHost, _opts.SmtpPort);
+    public async Task SendAsync(
+        string toAddress,
+        string toName,
+        string subject,
+        string htmlBody,
+        CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "v3/smtp/email");
 
-        msg.From = new MailAddress(_opts.FromAddress, _opts.FromName);
-        msg.To.Add(new MailAddress(recipient,
-            _opts.DevRedirect != null ? toAddress : toName));
-        msg.Subject = subject;
-        msg.Body = htmlBody;
-        msg.IsBodyHtml = true;
+        request.Headers.TryAddWithoutValidation(
+            "api-key",
+            _opts.ApiKey);
 
-        smtp.EnableSsl = _opts.UseSsl;
-        smtp.DeliveryMethod = SmtpDeliveryMethod.Network;
-        smtp.UseDefaultCredentials = false;
+        request.Headers.Accept.Add(
+            new MediaTypeWithQualityHeaderValue("application/json"));
 
-        if (!string.IsNullOrWhiteSpace(_opts.Username))
-            smtp.Credentials = new NetworkCredential(_opts.Username, _opts.Password);
+        request.Content = JsonContent.Create(new
+        {
+            sender = new
+            {
+                email = _opts.FromAddress,
+                name = _opts.FromName
+            },
+            to = new[]
+            {
+                new
+                {
+                    email = toAddress,
+                    name = toName
+                }
+            },
+            subject,
+            htmlContent = htmlBody
+        });
 
         try
         {
-            await smtp.SendMailAsync(msg, ct);
-            _log.LogInformation("Email sent to {Recipient} subject={Subject}",
-                recipient, subject);
+            using var response = await _httpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    $"Brevo email delivery failed with status {(int)response.StatusCode}.",
+                    null,
+                    response.StatusCode);
+            }
+
+            _log.LogInformation("Email accepted by Brevo.");
         }
-        catch (Exception ex)
+        catch (HttpRequestException ex)
         {
-            _log.LogError(ex, "Failed to send email to {Recipient} subject={Subject}",
-                recipient, subject);
+            _log.LogError(
+                ex,
+                "Brevo API request failed. Status={StatusCode}",
+                (int?)ex.StatusCode);
+
             throw;
         }
     }
 }
 
-// Dev fallback — logs the email body instead of sending it.
+// Development fallback — does not send real emails.
 public class NoOpEmailService : IEmailService
 {
     private readonly ILogger<NoOpEmailService> _log;
-    public NoOpEmailService(ILogger<NoOpEmailService> log) => _log = log;
 
-    public Task SendAsync(string toAddress, string toName,
-        string subject, string htmlBody, CancellationToken ct = default)
+    public NoOpEmailService(ILogger<NoOpEmailService> log)
     {
-        _log.LogWarning(
-            "NoOpEmailService: would have sent '{Subject}' to {To}.\nBody:\n{Body}",
-            subject, toAddress, htmlBody);
+        _log = log;
+    }
+
+    public Task SendAsync(
+        string toAddress,
+        string toName,
+        string subject,
+        string htmlBody,
+        CancellationToken ct = default)
+    {
+        _log.LogDebug(
+            "Email delivery skipped by NoOpEmailService in Development.");
+
         return Task.CompletedTask;
     }
 }
