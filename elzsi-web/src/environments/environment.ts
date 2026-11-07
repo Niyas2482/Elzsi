@@ -1,4 +1,4 @@
 export const environment = {
-  production: false,
-  apiBaseUrl: 'https://localhost:44310/api',
+  production: true,
+  apiBaseUrl: 'https://elzsi-api.onrender.com/api',
 };
