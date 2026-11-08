@@ -346,11 +346,20 @@ builder.Services.AddHealthChecks()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+
 // =====================================================================
 // PART 2: BUILD AND INITIALIZE APPLICATION
 // =====================================================================
 
 var app = builder.Build();
+
+var startupLog = app.Services
+    .GetRequiredService<ILoggerFactory>()
+    .CreateLogger("Startup");
+
+var startupTimer = System.Diagnostics.Stopwatch.StartNew();
+
+startupLog.LogWarning("STARTUP: Application initialization started.");
 
 // ---- Swagger ----
 if (app.Environment.IsDevelopment())
@@ -360,21 +369,45 @@ if (app.Environment.IsDevelopment())
 }
 
 // ---- Database migrations ----
-using (var migrationScope = app.Services.CreateScope())
+try
 {
+    startupLog.LogWarning("STARTUP STEP 1: Database migrations started.");
+
+    using var migrationScope = app.Services.CreateScope();
+
     var db = migrationScope.ServiceProvider
         .GetRequiredService<AppDbContext>();
 
     await db.Database.MigrateAsync();
+
+    startupLog.LogWarning(
+        "STARTUP STEP 1 COMPLETED: Database migrations finished.");
+}
+catch (Exception ex)
+{
+    startupLog.LogCritical(ex,
+        "STARTUP STEP 1 FAILED: Database migrations failed.");
+    throw;
 }
 
-// ---- Seed permissions, roles and development users ----
-using (var scope = app.Services.CreateScope())
+// ---- Permissions, roles and development users ----
+try
 {
+    startupLog.LogWarning("STARTUP STEP 2: DbSeeder started.");
+
+    using var scope = app.Services.CreateScope();
+
     await DbSeeder.SeedAsync(
         scope.ServiceProvider,
         app.Configuration,
         seedUsers: app.Environment.IsDevelopment());
+
+    startupLog.LogWarning("STARTUP STEP 2 COMPLETED: DbSeeder finished.");
+}
+catch (Exception ex)
+{
+    startupLog.LogCritical(ex, "STARTUP STEP 2 FAILED: DbSeeder failed.");
+    throw;
 }
 
 // ---- Production Admin bootstrap ----
@@ -382,47 +415,110 @@ if (app.Environment.IsProduction() &&
     app.Configuration.GetValue<bool>(
         "Seed:EnableProductionAdminBootstrap"))
 {
-    using var bootstrapScope = app.Services.CreateScope();
+    try
+    {
+        startupLog.LogWarning(
+            "STARTUP STEP 3: Production Admin bootstrap started.");
 
-    var db = bootstrapScope.ServiceProvider
-        .GetRequiredService<AppDbContext>();
+        using var bootstrapScope = app.Services.CreateScope();
 
-    var logger = bootstrapScope.ServiceProvider
-        .GetRequiredService<ILoggerFactory>()
-        .CreateLogger("ProductionAdminBootstrap");
+        var db = bootstrapScope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
 
-    await DbSeeder.BootstrapProductionAdminAsync(
-        db,
-        app.Configuration,
-        logger);
+        var logger = bootstrapScope.ServiceProvider
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("ProductionAdminBootstrap");
+
+        await DbSeeder.BootstrapProductionAdminAsync(
+            db,
+            app.Configuration,
+            logger);
+
+        startupLog.LogWarning(
+            "STARTUP STEP 3 COMPLETED: Production Admin bootstrap finished.");
+    }
+    catch (Exception ex)
+    {
+        startupLog.LogCritical(
+            ex, "STARTUP STEP 3 FAILED: Production Admin bootstrap failed.");
+        throw;
+    }
+}
+else
+{
+    startupLog.LogWarning(
+        "STARTUP STEP 3 SKIPPED: Production Admin bootstrap is disabled.");
 }
 
 // ---- Default worker trades ----
-using (var tradesScope = app.Services.CreateScope())
+try
 {
+    startupLog.LogWarning("STARTUP STEP 4: Default trades seeding started.");
+
+    using var tradesScope = app.Services.CreateScope();
+
     var tradesDb = tradesScope.ServiceProvider
         .GetRequiredService<AppDbContext>();
 
     await DbSeeder.EnsureDefaultTradesAsync(tradesDb);
+
+    startupLog.LogWarning(
+        "STARTUP STEP 4 COMPLETED: Default trades seeding finished.");
+}
+catch (Exception ex)
+{
+    startupLog.LogCritical(
+        ex, "STARTUP STEP 4 FAILED: Default trades seeding failed.");
+    throw;
 }
 
 // ---- Stock setup ----
-using (var setupScope = app.Services.CreateScope())
+try
 {
+    startupLog.LogWarning("STARTUP STEP 5: Stock setup started.");
+
+    using var setupScope = app.Services.CreateScope();
+
     var setupDb = setupScope.ServiceProvider
         .GetRequiredService<AppDbContext>();
 
-    await Elzsi.Api.Data.Seed.StockSetupSeeder.EnsureAsync(setupDb);
+    await StockSetupSeeder.EnsureAsync(setupDb);
+
+    startupLog.LogWarning("STARTUP STEP 5 COMPLETED: Stock setup finished.");
+}
+catch (Exception ex)
+{
+    startupLog.LogCritical(ex, "STARTUP STEP 5 FAILED: Stock setup failed.");
+    throw;
 }
 
 // ---- Finance setup ----
-using (var financeScope = app.Services.CreateScope())
+try
 {
+    startupLog.LogWarning("STARTUP STEP 6: Finance setup started.");
+
+    using var financeScope = app.Services.CreateScope();
+
     var financeDb = financeScope.ServiceProvider
         .GetRequiredService<AppDbContext>();
 
-    await Elzsi.Api.Data.Seed.FinanceSetupSeeder.EnsureAsync(financeDb);
+    await FinanceSetupSeeder.EnsureAsync(financeDb);
+
+    startupLog.LogWarning(
+        "STARTUP STEP 6 COMPLETED: Finance setup finished.");
 }
+catch (Exception ex)
+{
+    startupLog.LogCritical(
+        ex, "STARTUP STEP 6 FAILED: Finance setup failed.");
+    throw;
+}
+
+startupTimer.Stop();
+
+startupLog.LogWarning(
+    "STARTUP COMPLETE: All initialization steps finished in {ElapsedMilliseconds} ms.",
+    startupTimer.ElapsedMilliseconds);
 
 // =====================================================================
 // PART 3: HTTP REQUEST PIPELINE
